@@ -190,7 +190,12 @@ GetHashKey(uint32_t hashMask, const cacheNodeDetail * restrict e)
 uint32_t
 CacheLookupWithLocking(evalCache * restrict pc, const cacheNodeDetail * restrict e, float * restrict arOut, float * restrict arCubeful)
 {
-    uint32_t const l = GetHashKey(pc->hashMask, e);
+    return CacheLookupSlotWithLocking(pc, e, GetHashKey(pc->hashMask, e), arOut, arCubeful);
+}
+
+uint32_t
+CacheLookupSlotWithLocking(evalCache * restrict pc, const cacheNodeDetail * restrict e, uint32_t const l, float * restrict arOut, float * restrict arCubeful)
+{
 
 #if CACHE_STATS
 #if defined(USE_MULTITHREAD)
@@ -240,7 +245,12 @@ CacheLookupWithLocking(evalCache * restrict pc, const cacheNodeDetail * restrict
 uint32_t
 CacheLookupNoLocking(evalCache * restrict pc, const cacheNodeDetail * restrict e, float *restrict arOut, float * restrict arCubeful)
 {
-    uint32_t const l = GetHashKey(pc->hashMask, e);
+    return CacheLookupSlotNoLocking(pc, e, GetHashKey(pc->hashMask, e), arOut, arCubeful);
+}
+
+uint32_t
+CacheLookupSlotNoLocking(evalCache * restrict pc, const cacheNodeDetail * restrict e, uint32_t const l, float *restrict arOut, float * restrict arCubeful)
+{
 
 #if CACHE_STATS
     ++pc->cLookup;
