@@ -689,8 +689,8 @@ CommandSetThreads(char *sz)
 {
     int n;
 
-    if ((n = ParseNumber(&sz)) <= 0) {
-        outputl(_("You must specify the number of threads to use."));
+    if ((n = ParseNumber(&sz)) < 0) {
+        outputl(_("You must specify the number of threads to use (0 to use all available cores)."));
 
         return;
     }
@@ -700,6 +700,9 @@ CommandSetThreads(char *sz)
         output(".\n");
         n = MAX_NUMTHREADS;
     }
+
+    if ( n == 0)
+        n = g_get_num_processors();
 
     MT_SetNumThreads(n);
     outputf(_("The number of threads has been set to %d.\n"), n);
@@ -1565,8 +1568,8 @@ CommandSetPlayerName(char *sz)
         return;
     }
 
-    if (strlen(sz) > 31)
-        sz[31] = 0;
+    if (strlen(sz) >= MAX_NAME_LEN)
+        sz[MAX_NAME_LEN - 1] = 0;
 
     if ((*sz == '0' || *sz == '1') && !sz[1]) {
         outputf(_("`%c' is not a valid name.\n"), *sz);
@@ -4351,6 +4354,34 @@ CommandSetExportPNGSize(char *sz)
 static void
 SetVariation(const bgvariation bgvx)
 {
+
+    switch (bgvx) {
+    case VARIATION_HYPERGAMMON_1:
+        if (apbcHyper[0] == NULL) {
+            outputf(_("Cannot set variation to `%s': %s is not available.\n"),
+                    gettext(aszVariations[bgvx]), "hyper1.bd");
+            return;
+        }
+        break;
+    case VARIATION_HYPERGAMMON_2:
+        if (apbcHyper[1] == NULL) {
+            outputf(_("Cannot set variation to `%s': %s is not available.\n"),
+                    gettext(aszVariations[bgvx]), "hyper2.bd");
+            return;
+        }
+        break;
+    case VARIATION_HYPERGAMMON_3:
+        if (apbcHyper[2] == NULL) {
+            /* TRANSLATORS: The first %s is a translated variation name.
+             * The second %s is a database filename, e.g. "hyper3.bd". */
+            outputf(_("Cannot set variation to `%s': %s is not available.\n"),
+                    gettext(aszVariations[bgvx]), "hyper3.bd");
+            return;
+        }
+        break;
+    default:
+        break;
+    }
 
     bgvDefault = bgvx;
     CommandShowVariation(NULL);

@@ -23,7 +23,7 @@ AC_INIT([GNU Backgammon],m4_esyscmd(echo 1.08.003$VERSION_EXT | tr -d '\n'),[bug
 AC_CANONICAL_BUILD
 AC_CANONICAL_HOST
 AC_CONFIG_SRCDIR(gnubg.c)
-AM_INIT_AUTOMAKE([subdir-objects dist-xz no-dist-gzip])
+AM_INIT_AUTOMAKE([1.11.2 subdir-objects dist-xz no-dist-gzip])
 AC_CONFIG_HEADERS([config.h])
 AC_USE_SYSTEM_EXTENSIONS
 
@@ -77,7 +77,10 @@ dnl
 dnl Compiler setup
 dnl
 
-AC_PROG_CC
+m4_version_prereq([2.70], [AC_PROG_CC], [AC_PROG_CC_C99])
+
+dnl AM_PROG_CC_C_O is rquired for Automake < 1.14
+dnl Remove when the minimum Automake version is raised to 1.14
 AM_PROG_CC_C_O
 
 AM_CONDITIONAL(CROSS_COMPILING, test "x$cross_compiling" = "xyes")
@@ -105,6 +108,7 @@ dnl Setup libtool
 dnl
 
 AC_CONFIG_MACRO_DIR([m4])
+AM_PROG_AR
 LT_INIT([disable-shared])
 
 dnl
@@ -112,12 +116,12 @@ dnl yacc and lex setup
 dnl
 
 # Sometimes Flex is installed as Lex, e.g., NetBSD.
-AC_CHECK_PROG([FLEX], [flex lex], [flex])
+AC_CHECK_PROGS([FLEX], [flex lex])
 # Force the use of `missing' to wrap Flex invocations.
 AM_MISSING_PROG([LEX], [$FLEX])
 
 AC_PROG_LEX([noyywrap])
-AX_PROG_FLEX_VERSION([2.5.9],,AC_MSG_ERROR([flex 2.5.9 or higher is needed to build GNU Backgammon]))
+AX_PROG_FLEX_VERSION([2.5.20],,AC_MSG_ERROR([flex 2.5.20 or higher is needed to build GNU Backgammon]))
 AC_PROG_YACC
 AM_YFLAGS='-d'
 AC_SUBST(AM_YFLAGS)
@@ -149,7 +153,7 @@ dnl
 dnl check for compiler support
 dnl
 
-glib2minrev=32.0
+glib2minrev=36.0
 
 PKG_CHECK_MODULES(GLIB, [glib-2.0 >= 2.$glib2minrev], have_glib="yes", AC_MSG_ERROR([You need to have glib2 version 2.$glib2minrev or higher to compile GNU Backgammon]))
 
@@ -297,10 +301,7 @@ dnl
 dnl Check for cglm
 dnl
 have_cglm="no"
-CPPFLAGS_bak="$CPPFLAGS"
-CPPFLAGS="-I. $CPPFLAGS"
 AC_CHECK_HEADER([cglm/version.h],[have_cglm="yes"])
-CPPFLAGS="$CPPFLAGS_bak"
 
 dnl
 dnl Checks for header files.
@@ -394,6 +395,7 @@ if test "$with_board3d" != "no" && test "$have_cglm" = "no"; then
 	AC_CONFIG_COMMANDS([cglm], [echo 'Extract cglm headers'; sh "$ac_top_srcdir/non-src/cglm.shar" > /dev/null])
 fi
 
+AM_CONDITIONAL(USE_BUNDLED_CGLM, test "$with_board3d" != "no" && test "$have_cglm" = "no" )
 AM_CONDITIONAL(USE_GTK, test "$no_gtk" != "yes" )
 AM_CONDITIONAL(USE_BOARD3D, test "$no_board3d" != "yes" )
 
@@ -589,8 +591,10 @@ dnl -O2             1:23
 dnl -O3             1:14
 dnl -O3 -ffast-math 1:11
 AM_CFLAGS="$AM_CFLAGS -g -O3"
+NO_FAST_MATH_CFLAGS=""
 if test x"$GCC" = "xyes"; then
     AM_CFLAGS="$AM_CFLAGS -ffast-math"
+    NO_FAST_MATH_CFLAGS="-fno-fast-math"
 fi
 
 # Don't let automake's default override the above settings
@@ -600,6 +604,7 @@ if test x"$CFLAGS" = "x-g -O2"; then
 fi
 
 AC_SUBST(AM_CFLAGS)
+AC_SUBST(NO_FAST_MATH_CFLAGS)
 
 dnl *************
 dnl Misc. settings

@@ -348,13 +348,13 @@ ReadHypergammon(const bearoffcontext * pbc, const unsigned int iPos, float arOut
     if (arOutput)
         for (i = 0; i < NUM_OUTPUTS; ++i) {
             us = pc[3 * i] | (pc[3 * i + 1]) << 8 | (pc[3 * i + 2]) << 16;
-            arOutput[i] = (float) us / 16777215.0f;
+            arOutput[i] = (float) ((double) us / 16777215.0);
         }
 
     if (arEquity)
         for (i = 0; i < 4; ++i) {
             us = pc[15 + 3 * i] | (pc[15 + 3 * i + 1]) << 8 | (pc[15 + 3 * i + 2]) << 16;
-            arEquity[i] = ((float) us / 16777215.0f - 0.5f) * 6.0f;
+            arEquity[i] = ((float) ((double) us / 16777215.0) - 0.5f) * 6.0f;
         }
 
     return 0;
@@ -761,7 +761,10 @@ ReadIntoMemory(bearoffcontext * pbc)
 static inline unsigned int
 MakeInt(unsigned char a, unsigned char b, unsigned char c, unsigned char d)
 {
-    return (a | b << 8 | c << 16 | d << 24);
+    return ((unsigned int) a |
+            (unsigned int) b << 8 |
+            (unsigned int) c << 16 |
+            (unsigned int) d << 24);
 }
 
 static void

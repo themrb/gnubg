@@ -1,19 +1,20 @@
 Installation
 ============
 
-Installing GNUbg is rather painless through the use of the GNU autoconf
-package.  Simply untar the GNUbg distribution, and run the ``configure''
-script. Then ``make´´ and then, as root, ``make install´´.  If you have
-obtained the distribution from the git repository, run ``./autogen.sh'' first.
+Building from a source distribution
+-----------------------------------
+
+Unpack the GNUbg source distribution and run the ``configure'' script.
+Then run ``make´´ and, as root, ``make install´´.
+
+Build requirements
+------------------
 
 You are likely to want or need the following tools
 
-autoconf		version >= 2.60
-automake
-libtool
 GNU make
 bison			version >= 2.4
-flex			version >= 2.5.9
+flex			version >= 2.5.20
 A C compiler
 
 If bison or flex are missing or too old, the files they create can be copied
@@ -24,7 +25,7 @@ build GNUbg but not necessarily with the SIMD extensions.
 
 The only mandatory development library is
 
-GLib			version >= 2.32
+GLib			version >= 2.36
 
 but you probably want to make use of most of the following ones as well
 
@@ -52,6 +53,17 @@ from sources needs
 
 texinfo
 docbook2x
+
+Building from the Git repository
+--------------------------------
+
+Run ``./autogen.sh'' before running the ``configure'' script.
+
+This additionally requires
+
+autoconf		version >= 2.60
+automake		version >= 1.11.2
+libtool			version >= 2.2
 
 
 In most cases, configure will automatically determine everything it needs to
