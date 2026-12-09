@@ -2331,6 +2331,33 @@ Noise(const evalcontext * pec, const TanBoard anBoard, int iOutput)
     return r;
 }
 
+/*
+ * Which of EvalEfficiency()'s two parameter sets an evaluation uses: it
+ * depends on the plies of the whole evaluation (pec->nPlies), not on the
+ * plies left at a node. EvalEfficiency() and EvalKey() both take it from
+ * here, so the cache key cannot fall behind the evaluation.
+ */
+#define EFFICIENCY_SET(ply) ((ply) >= 2 ? 0 : 1)
+
+/*
+ * The context part of an evaluation cache key. With the position key
+ * (and, for cubeful equities with plies left, EvalKeyMoveContext()) it
+ * must tell apart every two evaluations that can give different numbers:
+ *
+ *   what the value depends on                          where it is keyed
+ *   -------------------------------------------------  -----------------
+ *   plies left at the node                             bits 0-3
+ *   cubeful or cubeless play inside (pec->fCubeful)    bit 4
+ *   side to move                                       bit 5
+ *   pruning nets (plies left only)                     bit 6
+ *   match score, cube value, owner, Crawford           bits 7-25
+ *   money: cube owner, Jacoby, beavers                 bits 23-27
+ *   EvalEfficiency()'s parameter set (pec->nPlies)     bit 28
+ *   cubeful equity or cubeless outputs                 0x6a47b47e
+ *   the cube position plays were chosen for (pciMove)  EvalKeyMoveContext()
+ *
+ * Noisy evaluations are never cached. The variation (bgv) is not keyed.
+ */
 extern int
 EvalKey(const evalcontext * pec, const int nPlies, const cubeinfo * pci, int fCubefulEquity)
 {
@@ -2377,10 +2404,10 @@ EvalKey(const evalcontext * pec, const int nPlies, const cubeinfo * pci, int fCu
              * calls EvalEfficiency() with pec->nPlies), not on the plies
              * left at this node. Without this bit a 1-ply node inside a
              * 2-ply search and a 1-ply evaluation share a cache entry. */
-            if (pec->nPlies >= 2)
+            if (EFFICIENCY_SET(pec->nPlies) == 0)
                 iKey ^= (1 << 28);
             iKey ^= 0x6a47b47e;
-        } else if (pec->fCubeful && pec->nPlies >= 2)
+        } else if (pec->fCubeful && EFFICIENCY_SET(pec->nPlies) == 0)
             /* Cubeless outputs looked ahead (nPlies > 0) under a cubeful
              * context: the plays inside were chosen by 0-ply cubeful
              * equities, which use the same cube efficiency. */
@@ -4109,7 +4136,7 @@ EvalEfficiency(const TanBoard anBoard, positionclass pc, int ply)
     /* Since it's somewhat costly to call CalcInputs, the
      * inputs should preferably be cached to save time. */
 
-    const int i = ply >= 2 ? 0 : 1;
+    const int i = EFFICIENCY_SET(ply);
 
     switch (pc) {
     case CLASS_OVER:
