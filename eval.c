@@ -1597,16 +1597,12 @@ MaxTurns(int id)
     return -1;
 }
 
-extern void
-SanityCheck(const TanBoard anBoard, float arOutput[])
+/* SanityCheck() for any position: the full count of both sides' chequers
+ * by quadrant, which only a position with no contact needs. */
+static void
+SanityCheckFull(const TanBoard anBoard, float arOutput[])
 {
     int i, j, nciq, ac[2], anBack[2], anCross[2], anGammonCross[2], anMaxTurns[2], fContact;
-
-    g_assert(arOutput[OUTPUT_WIN] >= 0.0f && arOutput[OUTPUT_WIN] <= 1.0f);
-    g_assert(arOutput[OUTPUT_WINGAMMON] >= 0.0f && arOutput[OUTPUT_WINGAMMON] <= 1.0f);
-    g_assert(arOutput[OUTPUT_WINBACKGAMMON] >= 0.0f && arOutput[OUTPUT_WINBACKGAMMON] <= 1.0f);
-    g_assert(arOutput[OUTPUT_LOSEGAMMON] >= 0.0f && arOutput[OUTPUT_LOSEGAMMON] <= 1.0f);
-    g_assert(arOutput[OUTPUT_LOSEBACKGAMMON] >= 0.0f && arOutput[OUTPUT_LOSEBACKGAMMON] <= 1.0f);
 
     ac[0] = ac[1] = anBack[0] = anBack[1] = anCross[0] = anCross[1] = 0;
     anGammonCross[0] = anGammonCross[1] = 1;
@@ -1735,6 +1731,77 @@ SanityCheck(const TanBoard anBoard, float arOutput[])
         }
     }
 
+}
+
+extern void
+SanityCheck(const TanBoard anBoard, float arOutput[])
+{
+    int i, j, ac[2], anBack[2];
+
+    g_assert(arOutput[OUTPUT_WIN] >= 0.0f && arOutput[OUTPUT_WIN] <= 1.0f);
+    g_assert(arOutput[OUTPUT_WINGAMMON] >= 0.0f && arOutput[OUTPUT_WINGAMMON] <= 1.0f);
+    g_assert(arOutput[OUTPUT_WINBACKGAMMON] >= 0.0f && arOutput[OUTPUT_WINBACKGAMMON] <= 1.0f);
+    g_assert(arOutput[OUTPUT_LOSEGAMMON] >= 0.0f && arOutput[OUTPUT_LOSEGAMMON] <= 1.0f);
+    g_assert(arOutput[OUTPUT_LOSEBACKGAMMON] >= 0.0f && arOutput[OUTPUT_LOSEBACKGAMMON] <= 1.0f);
+
+    /* each side's back chequer (0 with no chequer left) */
+    for (j = 0; j < 2; j++) {
+        for (i = 24; i > 0 && !anBoard[j][i]; i--);
+        anBack[j] = i;
+    }
+
+    if (anBack[0] + anBack[1] < 24) {
+        /* no contact */
+        SanityCheckFull(anBoard, arOutput);
+        return;
+    }
+
+    /* Contact, by far the most usual: of all that SanityCheckFull()
+     * counts, only the number of chequers each side has left is used. */
+    for (j = 0; j < 2; j++) {
+        int n = 0;
+
+        for (i = 0; i < 25; i++)
+            n += anBoard[j][i];
+        ac[j] = n;
+    }
+
+    if (unlikely(ac[0] < 15))
+        /* Opponent has borne off; no gammons or backgammons possible */
+        arOutput[OUTPUT_WINGAMMON] = arOutput[OUTPUT_WINBACKGAMMON] = 0.0f;
+
+    if (unlikely(ac[1] < 15))
+        /* Player has borne off; no gammon or backgammon losses possible */
+        arOutput[OUTPUT_LOSEGAMMON] = arOutput[OUTPUT_LOSEBACKGAMMON] = 0.0f;
+
+    /* gammons must be less than wins */
+    if (unlikely(arOutput[OUTPUT_WINGAMMON] > arOutput[OUTPUT_WIN])) {
+        arOutput[OUTPUT_WINGAMMON] = arOutput[OUTPUT_WIN];
+    }
+
+    {
+        float lose = 1.0f - arOutput[OUTPUT_WIN];
+        if (unlikely(arOutput[OUTPUT_LOSEGAMMON] > lose)) {
+            arOutput[OUTPUT_LOSEGAMMON] = lose;
+        }
+    }
+
+    /* Backgammons cannot exceed gammons */
+    if (unlikely(arOutput[OUTPUT_WINBACKGAMMON] > arOutput[OUTPUT_WINGAMMON]))
+        arOutput[OUTPUT_WINBACKGAMMON] = arOutput[OUTPUT_WINGAMMON];
+
+    if (unlikely(arOutput[OUTPUT_LOSEBACKGAMMON] > arOutput[OUTPUT_LOSEGAMMON]))
+        arOutput[OUTPUT_LOSEBACKGAMMON] = arOutput[OUTPUT_LOSEGAMMON];
+
+    {
+        float noise = 1 / 10000.0f;
+
+        for (i = OUTPUT_WINGAMMON; i < NUM_OUTPUTS; ++i) {
+            if (unlikely(arOutput[i] < noise)) {
+                arOutput[i] = 0.0f;
+            }
+        }
+    }
 }
 
 
