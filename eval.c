@@ -2380,7 +2380,11 @@ EvalKey(const evalcontext * pec, const int nPlies, const cubeinfo * pci, int fCu
             if (pec->nPlies >= 2)
                 iKey ^= (1 << 28);
             iKey ^= 0x6a47b47e;
-        }
+        } else if (pec->fCubeful && pec->nPlies >= 2)
+            /* Cubeless outputs looked ahead (nPlies > 0) under a cubeful
+             * context: the plays inside were chosen by 0-ply cubeful
+             * equities, which use the same cube efficiency. */
+            iKey ^= (1 << 28);
     }
 
     return iKey;
