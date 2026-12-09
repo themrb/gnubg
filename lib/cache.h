@@ -72,7 +72,31 @@ int CacheResize(evalCache * pc, unsigned int cNew);
 uint32_t CacheLookupWithLocking(evalCache * pc, const cacheNodeDetail * e, float *arOut, float *arCubeful);
 uint32_t CacheLookupNoLocking(evalCache * pc, const cacheNodeDetail * e, float *arOut, float *arCubeful);
 
+/* the same, for a caller that already has GetHashKey()'s value for e */
+uint32_t CacheLookupSlotWithLocking(evalCache * pc, const cacheNodeDetail * e, uint32_t l, float *arOut,
+                                    float *arCubeful);
+uint32_t CacheLookupSlotNoLocking(evalCache * pc, const cacheNodeDetail * e, uint32_t l, float *arOut,
+                                  float *arCubeful);
+
 void CacheAddWithLocking(evalCache * pc, const cacheNodeDetail * e, uint32_t l);
+
+/* Ask the processor to fetch node l (GetHashKey()'s value) from memory now:
+ * the table is far larger than the processor's own caches, so a lookup
+ * otherwise waits for memory. Changes nothing a lookup or an add sees. */
+static inline void
+CachePrefetch(const evalCache * pc, const uint32_t l)
+{
+#if defined(__GNUC__)
+    const char *p = (const char *) &pc->entries[l];
+
+    __builtin_prefetch(p);
+    __builtin_prefetch(p + 64);
+    __builtin_prefetch(p + sizeof(cacheNode) - 1);
+#else
+    (void) pc;
+    (void) l;
+#endif
+}
 
 static inline void
 CacheAddNoLocking(evalCache * pc, const cacheNodeDetail * e, const uint32_t l)

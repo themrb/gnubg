@@ -227,6 +227,8 @@ f_GeneralEvaluationE GeneralEvaluationE = GeneralEvaluationENoLocking;
 #define EvaluatePositionCubeful4 EvaluatePositionCubeful4NoLocking
 #define CacheAdd CacheAddNoLocking
 #define CacheLookup CacheLookupNoLocking
+#define CacheLookupSlot CacheLookupSlotNoLocking
+#define PrefetchMoveEvals PrefetchMoveEvalsNoLocking
 
 static int EvaluatePositionCache(NNState * nnStates, const TanBoard anBoard, float arOutput[],
                                  cubeinfo * pci, const evalcontext * pecx, int nPlies, positionclass pc);
@@ -5258,6 +5260,8 @@ DoubleType(const int fDoubled, const int fMove, const int fTurn)
 #define EvaluatePositionCubeful4 EvaluatePositionCubeful4WithLocking
 #define CacheAdd CacheAddWithLocking
 #define CacheLookup CacheLookupWithLocking
+#define CacheLookupSlot CacheLookupSlotWithLocking
+#define PrefetchMoveEvals PrefetchMoveEvalsWithLocking
 
 static int EvaluatePositionCache(NNState * nnStates, const TanBoard anBoard, float arOutput[],
                                  cubeinfo * const pci, const evalcontext * pecx, int nPlies, positionclass pc);
@@ -5578,6 +5582,43 @@ ScoreMove(NNState * nnStates, move * pm, const cubeinfo * pci, const evalcontext
     return 0;
 }
 
+/* Before a move is scored at 0-ply: a word to the processor to fetch the
+ * cache entries ScoreMove() will look at for it, so that they come from
+ * memory while the moves before it are being scored. They are the entry of
+ * the position after the move, the other side on roll, as
+ * GeneralEvaluationEPlied() keys it (with the cube when cubeful), and then
+ * the entry of its plain 0-ply evaluation, which the cubeful one looks at
+ * when it is not in the cache itself. Changes no result. */
+static void
+PrefetchMoveEvals(const move * pm, const cubeinfo * pci, const evalcontext * pec)
+{
+    evalcache ec;
+    cubeinfo ci;
+
+    if (!cCache || pec->rNoise != 0.0f)
+        return;
+
+    /* PositionKey() of PositionFromKeySwapped() */
+    ec.key.data[0] = pm->key.data[3];
+    ec.key.data[1] = pm->key.data[4];
+    ec.key.data[2] = pm->key.data[5];
+    ec.key.data[3] = pm->key.data[0];
+    ec.key.data[4] = pm->key.data[1];
+    ec.key.data[5] = pm->key.data[2];
+    ec.key.data[6] = ((pm->key.data[6] >> 4) & 0x0f) | ((pm->key.data[6] & 0x0f) << 4);
+
+    memcpy(&ci, pci, sizeof(ci));
+    ci.fMove = !ci.fMove;
+
+    ec.nEvalContext = EvalKey(pec, 0, &ci, pec->fCubeful);
+    CachePrefetch(&cEval, GetHashKey(cEval.hashMask, &ec));
+
+    if (pec->fCubeful) {
+        ec.nEvalContext = EvalKey(&ecBasic, 0, &ci, FALSE);
+        CachePrefetch(&cEval, GetHashKey(cEval.hashMask, &ec));
+    }
+}
+
 static int
 ScoreMoves(movelist * pml, const cubeinfo * pci, const evalcontext * pec, int nPlies)
 {
@@ -5590,6 +5631,9 @@ ScoreMoves(movelist * pml, const cubeinfo * pci, const evalcontext * pec, int nP
     if (nPlies == 0) {
         /* start incremental evaluations */
         nnStates[0].state = nnStates[1].state = nnStates[2].state = NNSTATE_INCREMENTAL;
+
+        for (i = 0; i < pml->cMoves; i++)
+            PrefetchMoveEvals(pml->amMoves + i, pci, pec);
     }
 
 
@@ -5628,6 +5672,9 @@ ScoreMovesPruned(movelist * pml, const cubeinfo * pci, const evalcontext * pec, 
 
     /* start incremental evaluations */
     nnStates[0].state = nnStates[1].state = nnStates[2].state = NNSTATE_INCREMENTAL;
+
+    for (j = 0; j < prune_moves; j++)
+        PrefetchMoveEvals(pml->amMoves + bmovesi[j], pci, pec);
 
     for (j = 0; j < prune_moves; j++) {
 
@@ -6317,6 +6364,7 @@ EvaluatePositionCubeful3(NNState * nnStates, const TanBoard anBoard,
     int ici;
     int fAll;
     evalcache ec;
+    uint32_t *anSlot = NULL;
 
     if (!cCache || pec->rNoise != 0.0f)
         /* non-deterministic evaluation; never cache */
@@ -6331,6 +6379,29 @@ EvaluatePositionCubeful3(NNState * nnStates, const TanBoard anBoard,
 
     fAll = !fTop;               /* FIXME: fTop should be a part of EvalKey */
 
+    if (fAll) {
+        /* Where each cube position's entry is, and a word to the
+         * processor to fetch them all now, side by side, rather than one
+         * after another as they are looked at; with them, at 0-ply, the
+         * entry that the evaluation behind a miss looks at first
+         * (EvaluatePosition() in EvaluatePositionCubeful4()). */
+        anSlot = (uint32_t *) g_alloca(cci * sizeof(uint32_t));
+
+        for (ici = 0; ici < cci; ++ici) {
+            if (aciCubePos[ici].nCube < 0)
+                continue;
+
+            ec.nEvalContext = EvalKey(pec, nPlies, &aciCubePos[ici], TRUE);
+            anSlot[ici] = GetHashKey(cEval.hashMask, &ec);
+            CachePrefetch(&cEval, anSlot[ici]);
+        }
+
+        if (nPlies == 0) {
+            ec.nEvalContext = EvalKey(&ecBasic, 0, pciMove, FALSE);
+            CachePrefetch(&cEval, GetHashKey(cEval.hashMask, &ec));
+        }
+    }
+
     for (ici = 0; ici < cci && fAll; ++ici) {
 
         if (aciCubePos[ici].nCube < 0) {
@@ -6340,7 +6411,7 @@ EvaluatePositionCubeful3(NNState * nnStates, const TanBoard anBoard,
 
         ec.nEvalContext = EvalKey(pec, nPlies, &aciCubePos[ici], TRUE);
 
-        if (CacheLookup(&cEval, &ec, arOutput, arCubeful + ici) != CACHEHIT) {
+        if (CacheLookupSlot(&cEval, &ec, anSlot[ici], arOutput, arCubeful + ici) != CACHEHIT) {
             fAll = FALSE;
         }
     }
@@ -6366,7 +6437,7 @@ EvaluatePositionCubeful3(NNState * nnStates, const TanBoard anBoard,
                 ec.ar[5] = arCubeful[ici];      /* Cubeful equity stored in slot 5 */
                 ec.nEvalContext = EvalKey(pec, nPlies, &aciCubePos[ici], TRUE);
 
-                CacheAdd(&cEval, &ec, GetHashKey(cEval.hashMask, &ec));
+                CacheAdd(&cEval, &ec, anSlot[ici]);
 
             }
         }
