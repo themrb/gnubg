@@ -207,6 +207,7 @@ f_FindnSaveBestMoves FindnSaveBestMoves = FindnSaveBestMovesNoLocking;
 f_FindBestMove FindBestMove = FindBestMoveNoLocking;
 f_EvaluatePosition EvaluatePosition = EvaluatePositionNoLocking;
 f_ScoreMove ScoreMove = ScoreMoveNoLocking;
+f_EvaluateReplyRolls EvaluateReplyRolls = EvaluateReplyRollsNoLocking;
 f_GeneralCubeDecisionE GeneralCubeDecisionE = GeneralCubeDecisionENoLocking;
 f_GeneralEvaluationE GeneralEvaluationE = GeneralEvaluationENoLocking;
 
@@ -214,6 +215,7 @@ f_GeneralEvaluationE GeneralEvaluationE = GeneralEvaluationENoLocking;
 #define FindBestMove FindBestMoveNoLocking
 #define EvaluatePosition EvaluatePositionNoLocking
 #define ScoreMove ScoreMoveNoLocking
+#define EvaluateReplyRolls EvaluateReplyRollsNoLocking
 #define GeneralCubeDecisionE GeneralCubeDecisionENoLocking
 #define GeneralEvaluationE GeneralEvaluationENoLocking
 #define EvaluatePositionCache EvaluatePositionCacheNoLocking
@@ -5351,6 +5353,7 @@ DoubleType(const int fDoubled, const int fMove, const int fTurn)
 #define FindBestMove FindBestMoveWithLocking
 #define EvaluatePosition EvaluatePositionWithLocking
 #define ScoreMove ScoreMoveWithLocking
+#define EvaluateReplyRolls EvaluateReplyRollsWithLocking
 #define GeneralCubeDecisionE GeneralCubeDecisionEWithLocking
 #define GeneralEvaluationE GeneralEvaluationEWithLocking
 #define EvaluatePositionCache EvaluatePositionCacheWithLocking
@@ -6578,4 +6581,151 @@ EvaluatePositionCubeful3(NNState * nnStates, const TanBoard anBoard,
 
     return 0;
 
+}
+
+/*
+ * the 21 figures inside a play's cubeful evaluation.
+ *
+ * ScoreMove() of the play pm at nPlies > 0 comes to EvaluatePositionCubeful4()
+ * for the position after it, the opponent on roll. For each of their 21
+ * rolls that picks their reply (FindBestMoveInEval(): the best at 0-ply
+ * among the pruning nets' first few), evaluates the position after it at
+ * nPlies - 1 for the cube as it stands and for the cube after the opponent
+ * doubles, sums each over the rolls, and keeps only the two sums. This walks
+ * that same loop again, by the same calls with the same arguments, so that
+ * with the cache warm every one of them is a lookup, and keeps what the loop
+ * threw away: each reply, and the mover's equity after it for the cube as it
+ * stands (in the units of the play's own equity: mwc2eq() in match play).
+ * prr->rEquity is the play's equity built from the sums as the evaluation
+ * builds it; it is the play's rScore. prr->nCube says which sum that was.
+ *
+ * It evaluates through the cache and never writes an output of the play:
+ * no figure of the analysis changes. Returns 0 when prr is filled, 1 when
+ * the evaluation holds no such figures (cubeless, 0 plies, the game over
+ * after the play), -1 on an interrupt or error.
+ */
+extern int
+EvaluateReplyRolls(const move * pm, const cubeinfo * pci, const evalcontext * pec, int nPlies, replyrolls * prr)
+{
+    TanBoard anBoard, anBoardNew;
+    cubeinfo ci, ciMoveOpp, aci[2];
+    SSE_ALIGN(float ar[NUM_OUTPUTS]);
+    float arCfTemp[2], arCf[2], rCubeful;
+    int n0, n1, i, iRoll;
+    positionclass pc;
+    int usePrune;
+    int fMoverCube;
+    float rMoverDP;
+
+    if (!pec->fCubeful || nPlies <= 0 || pec->rNoise != 0.0f)
+        return 1;
+
+    /* as ScoreMove(): the position after the play, the opponent on roll */
+    PositionFromKeySwapped(anBoard, &pm->key);
+    memcpy(&ci, pci, sizeof(ci));
+    ci.fMove = !ci.fMove;
+
+    pc = ClassifyPosition((ConstTanBoard) anBoard, ci.bgv);
+    if (pc <= CLASS_OVER)
+        return 1;
+
+    usePrune = pec->fUsePrune && pec->rNoise == 0.0f && ci.bgv == VARIATION_STANDARD;
+
+    CopyKey(pm->key, prr->key);
+    prr->nPlies = nPlies;
+
+    /* as EvaluatePositionCubeful4() with one cube position, not at the top */
+    MakeCubePos(&ci, 1, FALSE, aci, TRUE);
+
+    /* may the mover double after the reply (aci[0]: the cube as it stands, the mover on roll), and what a pass is
+     * worth to them then */
+    fMoverCube = GetDPEq(NULL, &rMoverDP, &aci[0]);
+
+    /* the rolls in the evaluation's own order (11, 21, 22, ... 66), so that the sums are its sums to the last bit;
+     * kept high roll first (66 65 ... 11) */
+    {
+        float arSum[2] = { 0.0f, 0.0f };
+        float rND, rDT, rDP;
+
+        for (n0 = 1; n0 <= 6; n0++)
+            for (n1 = 1; n1 <= n0; n1++) {
+                const float w = (n0 == n1) ? 1.0f : 2.0f;
+                movelist ml;
+                positionkey key;
+                unsigned int k;
+
+                iRoll = REPLY_ROLLS - n0 * (n0 + 1) / 2 + (n0 - n1);
+
+                memcpy(anBoardNew, anBoard, sizeof(anBoardNew));
+
+                if (MT_SafeGet(&fInterrupt)) {
+                    errno = EINTR;
+                    return -1;
+                }
+
+                if (usePrune)
+                    FindBestMoveInEval(NULL, n0, n1, (ConstTanBoard) anBoard, anBoardNew, &ci, pec);
+                else
+                    FindBestMovePlied(NULL, n0, n1, anBoardNew, &ci, pec, 0, defaultFilters);
+
+                /* which play of the roll that was */
+                for (i = 0; i < 8; i++)
+                    prr->aanReply[iRoll][i] = -1;
+                PositionKey((ConstTanBoard) anBoardNew, &key);
+                GenerateMoves(&ml, (ConstTanBoard) anBoard, n0, n1, FALSE);
+                for (k = 0; k < ml.cMoves; k++)
+                    if (EqualKeys(key, ml.amMoves[k].key)) {
+                        for (i = 0; i < 8; i++)
+                            prr->aanReply[iRoll][i] = (signed char) ml.amMoves[k].anMove[i];
+                        break;
+                    }
+                if (ml.cMoves && k == ml.cMoves)
+                    return -1;  /* the reply is no play of the roll: never */
+
+                SwapSides(anBoardNew);
+
+                SetCubeInfo(&ciMoveOpp, ci.nCube, ci.fCubeOwner, !ci.fMove, ci.nMatchTo,
+                            ci.anScore, ci.fCrawford, ci.fJacoby, ci.fBeavers, ci.bgv);
+
+                arCfTemp[0] = arCfTemp[1] = 0.0f;
+                if (EvaluatePositionCubeful3(NULL, (ConstTanBoard) anBoardNew, ar, arCfTemp, aci, 2,
+                                             &ciMoveOpp, pec, nPlies - 1, FALSE))
+                    return -1;
+
+                prr->ar[iRoll] = ci.nMatchTo ? mwc2eq(arCfTemp[0], pci) : arCfTemp[0];
+                /* as GetECF3() chose for the mover at that node: the value is a pass's when they double and it is
+                 * passed, and above a pass's only when they hold the cube back as too good */
+                prr->anMoverCube[iRoll] = (signed char) (!fMoverCube ? 0 : arCfTemp[0] == rMoverDP ? 1 :
+                                                         arCfTemp[0] > rMoverDP ? 2 : 0);
+                arSum[0] += w * arCfTemp[0];
+                arSum[1] += w * arCfTemp[1];
+            }
+
+        for (i = 0; i < 2; i++)
+            arCf[i] = ci.nMatchTo ? 1.0f - arSum[i] / 36 : -arSum[i] / 36;
+
+        aci[0].fMove = !aci[0].fMove;
+        aci[1].fMove = !aci[1].fMove;
+
+        prr->nCube = 0;
+        rCubeful = arCf[0];
+        if (aci[1].nCube > 0) {
+            /* as GetECF3() */
+            rND = arCf[0];
+            rDT = ci.nMatchTo ? arCf[1] : 2.0f * arCf[1];
+            GetDPEq(NULL, &rDP, &aci[0]);
+            if (rDT >= rND && rDP >= rND) {
+                prr->nCube = (rDT >= rDP) ? 2 : 1;
+                rCubeful = (rDT >= rDP) ? rDP : rDT;
+            }
+        }
+
+        /* as ScoreMove(): InvertEvaluationR() for the opponent on roll, then mwc2eq() */
+        if (ci.nMatchTo)
+            prr->rEquity = mwc2eq(1.0f - rCubeful, pci);
+        else
+            prr->rEquity = -rCubeful;
+    }
+
+    return 0;
 }

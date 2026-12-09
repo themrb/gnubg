@@ -199,6 +199,7 @@ MT_SetNumThreads(unsigned int num)
             GeneralCubeDecisionE = GeneralCubeDecisionENoLocking;
             GeneralEvaluationE = GeneralEvaluationENoLocking;
             ScoreMove = ScoreMoveNoLocking;
+            EvaluateReplyRolls = EvaluateReplyRollsNoLocking;
             FindBestMove = FindBestMoveNoLocking;
             FindnSaveBestMoves = FindnSaveBestMovesNoLocking;
             BasicCubefulRollout = BasicCubefulRolloutNoLocking;
@@ -207,6 +208,7 @@ MT_SetNumThreads(unsigned int num)
             GeneralCubeDecisionE = GeneralCubeDecisionEWithLocking;
             GeneralEvaluationE = GeneralEvaluationEWithLocking;
             ScoreMove = ScoreMoveWithLocking;
+            EvaluateReplyRolls = EvaluateReplyRollsWithLocking;
             FindBestMove = FindBestMoveWithLocking;
             FindnSaveBestMoves = FindnSaveBestMovesWithLocking;
             BasicCubefulRollout = BasicCubefulRolloutWithLocking;

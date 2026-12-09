@@ -275,6 +275,25 @@ typedef struct {
     CMark cmark;
 } move;
 
+/* what a cubeful evaluation of a play with plies to look ahead holds for each of the opponent's 21
+ * rolls (EvaluateReplyRolls): the reply it chose and the mover's cubeful equity after it. */
+#define REPLY_ROLLS 21
+typedef struct {
+    positionkey key;            /* the play: the position after it (the movelist's key) */
+    int nPlies;                 /* the plies the play was evaluated at; after each reply, nPlies - 1 */
+    int nCube;                  /* the opponent's cube action before rolling that the play's equity is of:
+                                 * 0 no double (or no access), 1 double take, 2 double pass */
+    float rEquity;              /* the play's cubeful equity, put together again from the 21 */
+    float ar[REPLY_ROLLS];      /* 66 65 ... 11: the mover's cubeful equity after the reply, the cube as it
+                                 * stands (the opponent not doubling), the mover's cube action the proper one */
+    signed char aanReply[REPLY_ROLLS][8];       /* the reply (anMove, -1 ends it); a dance: [0] is -1 */
+    signed char anMoverCube[REPLY_ROLLS];       /* the mover's cube action after the reply, that ar[] is of: 0 no double
+                                                 * (or no access), 1 double, pass (they cash), 2 too good to double */
+} replyrolls;
+
+EXP_LOCK_FUN(int, EvaluateReplyRolls, const move * pm, const cubeinfo * pci, const evalcontext * pec, int nPlies,
+             replyrolls * prr);
+
 extern int fInterrupt;
 extern cubeinfo ciCubeless;
 extern const char *aszEvalType[(int) EVAL_ROLLOUT + 1];

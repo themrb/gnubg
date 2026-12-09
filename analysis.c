@@ -287,6 +287,60 @@ LuckAnalysisRolls(const TanBoard anBoard, int n0, int n1, matchstate * pms, floa
     return r;
 }
 
+int nAnalyseReplyRolls = 0;
+
+/* keep the 21 reply rolls of the plays of pmr's analysed movelist that nAnalyseReplyRolls names
+ * (EvaluateReplyRolls). pec is the evaluation the movelist was made with: a play left at fewer plies was still
+ * evaluated under it (the cube efficiency goes by pec->nPlies). Called with the MT lock held, as AnalyzeMove() holds it; the evaluations run with it
+ * released. Changes nothing else of the record. Returns -1 on an interrupt (the lock released, as AnalyzeMove()'s
+ * other early returns leave it). */
+static int
+AnalyseReplyRolls(moverecord * pmr, const cubeinfo * pci, const evalcontext * pec)
+{
+    unsigned int i, c = 0, nTop;
+    replyrolls *prr;
+    int which = nAnalyseReplyRolls;
+
+    pmr->cReplyRolls = 0;
+
+    if (!which || !pmr->ml.cMoves || !pmr->ml.amMoves || pmr->n.iMove >= pmr->ml.cMoves)
+        return 0;
+    if (which == 1 && pmr->n.iMove == 0)
+        return 0;               /* the play made is the best */
+
+    prr = g_malloc(MAX_REPLY_PLAYS * sizeof(replyrolls));
+    nTop = pmr->ml.amMoves[0].esMove.ec.nPlies;
+
+    MT_Release();
+    for (i = 0; i < pmr->ml.cMoves && c < MAX_REPLY_PLAYS; i++) {
+        const move *pm = &pmr->ml.amMoves[i];
+        int r;
+
+        if (pm->esMove.et != EVAL_EVAL)
+            continue;
+        if (which == 1 ? (i != 0 && i != pmr->n.iMove)
+            : (pm->esMove.ec.nPlies != nTop && i != pmr->n.iMove))
+            continue;
+        if (which == 2 && c == MAX_REPLY_PLAYS - 1 && i < pmr->n.iMove)
+            i = pmr->n.iMove, pm = &pmr->ml.amMoves[i]; /* the last place is the play made's */
+
+        r = EvaluateReplyRolls(pm, pci, pec, (int) pm->esMove.ec.nPlies, prr + c);
+        if (r < 0) {
+            g_free(prr);
+            return -1;
+        }
+        if (r == 0)
+            c++;
+    }
+    MT_Exclusive();
+
+    memcpy(pmr->arr, prr, c * sizeof(replyrolls));
+    pmr->cReplyRolls = c;
+    g_free(prr);
+
+    return 0;
+}
+
 extern lucktype
 Luck(float r)
 {
@@ -706,6 +760,7 @@ AnalyzeMove(moverecord * pmr, matchstate * pms, const listOLD * plParentGame,
 
         if (fAnalyseMove) {
             positionkey key;
+            int fNewMoveList = FALSE;
 
             /* evaluate move */
 
@@ -714,6 +769,8 @@ AnalyzeMove(moverecord * pmr, matchstate * pms, const listOLD * plParentGame,
             PositionKey((ConstTanBoard) anBoardMove, &key);
 
             if (cmp_evalsetup(pesChequer, &pmr->esChequer) > 0) {
+
+                fNewMoveList = TRUE;
 
                 if (pmr->ml.cMoves) {
                     g_free(pmr->ml.amMoves);
@@ -749,6 +806,11 @@ AnalyzeMove(moverecord * pmr, matchstate * pms, const listOLD * plParentGame,
                 }
 
             pmr->n.stMove = Skill(rChequerSkill);
+
+            /* under the evaluation the movelist was made with (a movelist kept from before: its own) */
+            if (AnalyseReplyRolls(pmr, &ci, fNewMoveList ? &pesChequer->ec : &pmr->esChequer.ec) < 0)
+                return -1;
+
             pmr->esChequer = *pesChequer;
         }
 
@@ -1806,6 +1868,7 @@ AnalyseClearMove(moverecord * pmr)
         pmr->n.stMove = pmr->stCube = SKILL_NONE;
         pmr->rLuck = ERR_VAL;
         pmr->fLuckRolls = FALSE;
+        pmr->cReplyRolls = 0;
         pmr->lt = LUCK_NONE;
         if (pmr->ml.amMoves) {
             g_free(pmr->ml.amMoves);

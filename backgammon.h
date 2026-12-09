@@ -184,6 +184,12 @@ typedef struct {
      * (not analysed, the opening roll, an error) */
     int fLuckRolls;
     float aarLuckRolls[6][6];
+    /* the opponent's 21 reply rolls inside the evaluation of cReplyRolls plays of this roll
+     * (EvaluateReplyRolls): by default the play made and the best play, when they differ; 0 when there are none
+     * (not analysed, no misplay, a play evaluated at 0 plies or cubeless) */
+#define MAX_REPLY_PLAYS 12
+    unsigned int cReplyRolls;
+    replyrolls arr[MAX_REPLY_PLAYS];
     /* move analysis (shared between MOVE_SETDICE and MOVE_NORMAL) */
     /* evaluation setup for move analysis */
     evalsetup esChequer;

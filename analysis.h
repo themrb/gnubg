@@ -140,6 +140,10 @@ extern skilltype Skill(float r);
 
 extern int MatchAnalysed(void);
 extern float LuckAnalysis(const TanBoard anBoard, int n0, int n1, matchstate * pms);
+/* which plays of an analysed roll keep their 21 reply rolls (moverecord.arr): 0 none (the default);
+ * 1 the play made and the best play when they differ; 2 every play evaluated at the deepest ply and the play
+ * made, MAX_REPLY_PLAYS at most. */
+extern int nAnalyseReplyRolls;
 extern float LuckAnalysisRolls(const TanBoard anBoard, int n0, int n1, matchstate * pms, float aar[6][6], int *pf);
 extern lucktype Luck(float r);
 

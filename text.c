@@ -442,6 +442,49 @@ TextPrintMoveAnalysis(GString * gsz, const matchstate * pms, moverecord * pmr)
         g_string_append(gsz, "\n");
     }
 
+    if (pmr->cReplyRolls && pmr->ml.cMoves) {
+        /* the opponent's 21 reply rolls inside the evaluation of a play of this roll, one line a play:
+         * the play, its equity put together again from the 21 (the play's own, below), the opponent's cube action
+         * before rolling that this equity is of (nd: none; dt, dp: they double, and the equity is not the 21's
+         * average), then high roll first (66 65 ... 11) the mover's cubeful equity after the reply, the cube as it
+         * stands, the mover's cube action that equity is of (n: no double, or no access; c: double, pass, they cash;
+         * g: too good to double), and the reply ("-": no play). Six decimals whatever the output digits; never translated: a
+         * program reads it */
+        static const char *const aszCube[] = { "nd", "dt", "dp" };
+        unsigned int k;
+
+        for (k = 0; k < pmr->cReplyRolls; k++) {
+            const replyrolls *prr = &pmr->arr[k];
+            TanBoard anBoardReply;
+            char szReply[FORMATEDMOVESIZE];
+            unsigned int m;
+            int i, j, iRoll = 0;
+
+            for (m = 0; m < pmr->ml.cMoves; m++)
+                if (EqualKeys(prr->key, pmr->ml.amMoves[m].key))
+                    break;
+            if (m == pmr->ml.cMoves)
+                continue;
+
+            PositionFromKeySwapped(anBoardReply, &prr->key);
+
+            g_string_append_printf(gsz, "Reply rolls cubeful %d-ply [%s] %+.6f %s:", prr->nPlies,
+                                   FormatMove(sz, (ConstTanBoard) pms->anBoard, pmr->ml.amMoves[m].anMove),
+                                   prr->rEquity, aszCube[prr->nCube]);
+            for (i = 5; i >= 0; i--)
+                for (j = i; j >= 0; j--, iRoll++) {
+                    int anReply[8], n;
+
+                    for (n = 0; n < 8; n++)
+                        anReply[n] = prr->aanReply[iRoll][n];
+                    g_string_append_printf(gsz, "%s %d%d %+.6f %c %s", iRoll ? "," : "", i + 1, j + 1, prr->ar[iRoll],
+                                           "ncg"[prr->anMoverCube[iRoll]], anReply[0] < 0 ? "-" :
+                                           FormatMove(szReply, (ConstTanBoard) anBoardReply, anReply));
+                }
+            g_string_append(gsz, "\n");
+        }
+    }
+
     if (pmr->ml.cMoves) {
         unsigned int i;
 
