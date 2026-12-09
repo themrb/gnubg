@@ -430,6 +430,18 @@ TextPrintMoveAnalysis(GString * gsz, const matchstate * pms, moverecord * pmr)
     else
         g_string_append_printf(gsz, ":\n");
 
+    if (pmr->fLuckRolls && pmr->rLuck != ERR_VAL) {
+        /* the luck analysis' 21 rolls, high first (66 65 ... 11), each the roller's equity after their
+         * best play of it, on one line; never translated: a program reads it */
+        int i, j;
+
+        g_string_append_printf(gsz, "Luck rolls %s %u-ply:", ecLuck.fCubeful ? "cubeful" : "cubeless", ecLuck.nPlies);
+        for (i = 5; i >= 0; i--)
+            for (j = i; j >= 0; j--)
+                g_string_append_printf(gsz, " %d%d %+.6f", i + 1, j + 1, pmr->aarLuckRolls[i][j]);
+        g_string_append(gsz, "\n");
+    }
+
     if (pmr->ml.cMoves) {
         unsigned int i;
 

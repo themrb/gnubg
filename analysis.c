@@ -197,7 +197,8 @@ LuckFirst(const TanBoard anBoard, const int n0, const int n1, cubeinfo * pci, co
 }
 
 static float
-LuckNormal(const TanBoard anBoard, const int n0, const int n1, const cubeinfo * pci, const evalcontext * pec)
+LuckNormal(const TanBoard anBoard, const int n0, const int n1, const cubeinfo * pci, const evalcontext * pec,
+           float aarOut[6][6])
 {
 
     TanBoard anBoardTemp;
@@ -244,6 +245,9 @@ LuckNormal(const TanBoard anBoard, const int n0, const int n1, const cubeinfo * 
 
         }
 
+    if (aarOut)                 /* keep the 21 values for the text export */
+        memcpy(aarOut, aar, sizeof(aar));
+
     return aar[n0][n1] - rMean / 36.0f;
 
 }
@@ -251,7 +255,16 @@ LuckNormal(const TanBoard anBoard, const int n0, const int n1, const cubeinfo * 
 extern float
 LuckAnalysis(const TanBoard anBoard, int n0, int n1, matchstate * pms)
 {
+    return LuckAnalysisRolls(anBoard, n0, n1, pms, NULL, NULL);
+}
+
+/* LuckAnalysis, and the roller's equity after best play of each of the 21 rolls in aar (when not NULL);
+ * *pf is TRUE when aar was filled (LuckNormal succeeded), FALSE otherwise (the opening roll, an error) */
+extern float
+LuckAnalysisRolls(const TanBoard anBoard, int n0, int n1, matchstate * pms, float aar[6][6], int *pf)
+{
     cubeinfo ci;
+    float r;
     int is_init_board;
     TanBoard init_board;
 
@@ -262,10 +275,16 @@ LuckAnalysis(const TanBoard anBoard, int n0, int n1, matchstate * pms)
     if (n0-- < n1--)            /* -- because as input n0 and n1 are dice [1..6] but in calls to LuckXX() they are array indexes [0..5] */
         swap(&n0, &n1);
 
+    if (pf)
+        *pf = FALSE;
+
     if (is_init_board && n0 != n1)      /* FIXME: this fails if we return to the initial position after a few moves */
         return LuckFirst(anBoard, n0, n1, &ci, &ecLuck);
-    else
-        return LuckNormal(anBoard, n0, n1, &ci, &ecLuck);
+
+    r = LuckNormal(anBoard, n0, n1, &ci, &ecLuck, aar);
+    if (pf && aar && r != ERR_VAL)
+        *pf = TRUE;
+    return r;
 }
 
 extern lucktype
@@ -678,7 +697,8 @@ AnalyzeMove(moverecord * pmr, matchstate * pms, const listOLD * plParentGame,
         /* luck analysis */
 
         if (fAnalyseDice) {
-            pmr->rLuck = LuckAnalysis((ConstTanBoard) pms->anBoard, pmr->anDice[0], pmr->anDice[1], pms);
+            pmr->rLuck = LuckAnalysisRolls((ConstTanBoard) pms->anBoard, pmr->anDice[0], pmr->anDice[1], pms,
+                                           pmr->aarLuckRolls, &pmr->fLuckRolls);
             pmr->lt = Luck(pmr->rLuck);
         }
 
@@ -889,7 +909,8 @@ AnalyzeMove(moverecord * pmr, matchstate * pms, const listOLD * plParentGame,
         GetMatchStateCubeInfo(&ci, pms);
 
         if (fAnalyseDice) {
-            pmr->rLuck = LuckAnalysis((ConstTanBoard) pms->anBoard, pmr->anDice[0], pmr->anDice[1], pms);
+            pmr->rLuck = LuckAnalysisRolls((ConstTanBoard) pms->anBoard, pmr->anDice[0], pmr->anDice[1], pms,
+                                           pmr->aarLuckRolls, &pmr->fLuckRolls);
             pmr->lt = Luck(pmr->rLuck);
         }
 
@@ -1777,6 +1798,7 @@ AnalyseClearMove(moverecord * pmr)
         pmr->CubeDecPtr->esDouble.et = pmr->esChequer.et = EVAL_NONE;
         pmr->n.stMove = pmr->stCube = SKILL_NONE;
         pmr->rLuck = ERR_VAL;
+        pmr->fLuckRolls = FALSE;
         pmr->lt = LUCK_NONE;
         if (pmr->ml.amMoves) {
             g_free(pmr->ml.amMoves);
@@ -1803,6 +1825,7 @@ AnalyseClearMove(moverecord * pmr)
 
         pmr->lt = LUCK_NONE;
         pmr->rLuck = ERR_VAL;
+        pmr->fLuckRolls = FALSE;
         break;
 
     default:

@@ -140,6 +140,7 @@ extern skilltype Skill(float r);
 
 extern int MatchAnalysed(void);
 extern float LuckAnalysis(const TanBoard anBoard, int n0, int n1, matchstate * pms);
+extern float LuckAnalysisRolls(const TanBoard anBoard, int n0, int n1, matchstate * pms, float aar[6][6], int *pf);
 extern lucktype Luck(float r);
 
 #endif

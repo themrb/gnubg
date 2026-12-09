@@ -179,6 +179,11 @@ typedef struct {
     lucktype lt;
     /* magnitude of luck */
     float rLuck;                /* ERR_VAL means unknown */
+    /* what the luck analysis found for each of the 21 rolls (LuckNormal): the roller's equity after
+     * their best play of the roll, aarLuckRolls[high - 1][low - 1]; fLuckRolls is FALSE when there is none
+     * (not analysed, the opening roll, an error) */
+    int fLuckRolls;
+    float aarLuckRolls[6][6];
     /* move analysis (shared between MOVE_SETDICE and MOVE_NORMAL) */
     /* evaluation setup for move analysis */
     evalsetup esChequer;
