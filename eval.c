@@ -5838,7 +5838,6 @@ FindnSaveBestMoves(movelist * pml, int nDice0, int nDice1, const TanBoard anBoar
     move *pm;
     movefilter *mFilters;
     unsigned int nMaxPly = 0;
-    unsigned int cOldMoves;
 
     /* Find all moves -- note that pml contains internal pointers to static
      * data, so we can't call GenerateMoves again (or anything that calls
@@ -5926,7 +5925,6 @@ FindnSaveBestMoves(movelist * pml, int nDice0, int nDice1, const TanBoard anBoar
 
   finished:
 
-    cOldMoves = pml->cMoves;
     pml->cMoves = nMoves;
 
     if (fAnalyse) {
@@ -5987,7 +5985,6 @@ FindnSaveBestMoves(movelist * pml, int nDice0, int nDice1, const TanBoard anBoar
 
                     ScoreMove(NULL, pml->amMoves, pci, pec, pec->nPlies);
                     ScoreMove(NULL, pml->amMoves + i, pci, pec, pec->nPlies);
-                    cOldMoves = 1;      /* only one move scored at deepest ply */
                     fResort = TRUE;
 
                 }
@@ -5996,18 +5993,25 @@ FindnSaveBestMoves(movelist * pml, int nDice0, int nDice1, const TanBoard anBoar
 
                 if (fResort && pec->nPlies && i > 0) {
                     move m;
-                    unsigned int j;
+                    unsigned int cTop;
+                    const unsigned int nPly = pml->amMoves[i].esMove.ec.nPlies;
+
+                    /* The moves evaluated at least as deep as this one are
+                     * the first of the list. Count them now: the number
+                     * the filters left is stale once the fAnalyse pass
+                     * above has taken more moves to that ply, and putting
+                     * the move at that index left it above better moves
+                     * of the same ply. */
+
+                    for (cTop = 0; cTop < i && pml->amMoves[cTop].esMove.ec.nPlies >= nPly; cTop++);
 
                     memcpy(&m, pml->amMoves + i, sizeof m);
-
-                    for (j = i - 1; j >= cOldMoves; --j)
-                        memcpy(pml->amMoves + j + 1, pml->amMoves + j, sizeof(move));
-
-                    memcpy(pml->amMoves + cOldMoves, &m, sizeof(m));
+                    memmove(pml->amMoves + cTop + 1, pml->amMoves + cTop, (i - cTop) * sizeof(move));
+                    memcpy(pml->amMoves + cTop, &m, sizeof(m));
 
                     /* reorder moves evaluated on nMaxPly */
 
-                    qsort(pml->amMoves, cOldMoves + 1, sizeof(move), (cfunc) CompareMoves);
+                    qsort(pml->amMoves, cTop + 1, sizeof(move), (cfunc) CompareMoves);
 
                 }
                 break;
