@@ -6417,6 +6417,36 @@ EvaluatePositionCubeful4(NNState * nnStates, const TanBoard anBoard,
 
 }
 
+/*
+ * The part of a cubeful cache entry's key that EvalKey() has no room for:
+ * the cube position the plays inside the lookahead were chosen for.
+ *
+ * EvaluatePositionCubeful4() chooses every play of its lookahead for
+ * pciMove's cube, and from those plays gives the equity of each cube
+ * position asked for (aciCubePos[]: pciMove's own, and the positions after
+ * the doubles that may follow). So with plies left, an equity is a function
+ * of both the cube position it is for and pciMove. EvalKey() holds the
+ * first; this holds the second. It is kept in the 24 bits of the position
+ * key's last word that PositionKey() leaves zero (it uses 8: the two bars).
+ *
+ * At 0 plies no play is chosen and the value is 0, as before.
+ */
+static inline unsigned int
+EvalKeyMoveContext(const int nPlies, const cubeinfo * pciMove)
+{
+    unsigned int n;
+
+    if (!nPlies)
+        return 0;
+
+    n = 1 | ((pciMove->fCubeOwner < 0 ? 2u : (unsigned int) (pciMove->fCubeOwner == pciMove->fMove)) << 1);
+
+    if (pciMove->nMatchTo)
+        n |= ((unsigned int) LogCube(pciMove->nCube)) << 3;
+
+    return n << 8;
+}
+
 /* EvaluatePositionCubeful3 is now just a wrapper for ....Cubeful4, which
  * first checks the cache, and then calls ...Cubeful3 */
 
@@ -6441,6 +6471,7 @@ EvaluatePositionCubeful3(NNState * nnStates, const TanBoard anBoard,
     }
 
     PositionKey(anBoard, &ec.key);
+    ec.key.data[6] |= EvalKeyMoveContext(nPlies, pciMove);
 
     /* check cache for existence for earlier calculation */
 
