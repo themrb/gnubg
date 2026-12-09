@@ -566,8 +566,11 @@ formatGS(const statcontext * psc, const int nMatchTo, const formatgs fg)
 
                     for (int j = 0; j < 2; ++j) {
                         float ci = 1.95996f * sqrtf(af[i][1][j] / (float) psc->nGames);
-                        float max = af[i][0][j] + ci;
-                        float min = af[i][0][j] - ci;
+                        /* the interval is around the points per game printed
+                         * on the line above, not around the session's total */
+                        float mean = af[i][0][j] / (float) psc->nGames;
+                        float max = mean + ci;
+                        float min = mean - ci;
                         aasz[j + 1] = g_strdup_printf("[%*.*f,%*.*f]",
                                                       fOutputDigits + 3, fOutputDigits, min,
                                                       fOutputDigits + 3, fOutputDigits, max);
