@@ -323,6 +323,250 @@ for (j = (cHidden >> LOG2VEC_SIZE); j; j--, pr += VEC_SIZE, prWeight += VEC_SIZE
 }
 #endif
 
+#if defined(USE_AVX)
+
+/* The hidden layer for NV vectors of hidden nodes (8 nodes each), from node
+ * h on: threshold, then every input that is not zero, in input order, each
+ * weight times the input's value. The sums stay in registers from the first
+ * input to the last. With eight vectors that takes eight registers, the
+ * value and a product: half of the sixteen there are. */
+#if defined(USE_FMA3)
+#define HIDDEN_STEP(k) acc##k = _mm256_fmadd_ps(_mm256_load_ps(pw + (k) * VEC_SIZE), scalevec, acc##k)
+#else
+#define HIDDEN_STEP(k) acc##k = _mm256_add_ps(acc##k, _mm256_mul_ps(_mm256_load_ps(pw + (k) * VEC_SIZE), scalevec))
+#endif
+#define HIDDEN_LOAD(k) float_vector acc##k = _mm256_load_ps(pnn->arHiddenThreshold + h + (k) * VEC_SIZE)
+#define HIDDEN_STORE(k) _mm256_store_ps(ar + h + (k) * VEC_SIZE, acc##k)
+
+#define HIDDEN_BLOCK(NV, DO) \
+    { \
+        DO(HIDDEN_LOAD); \
+        for (i = 0; i < cActive; i++) { \
+            const float *pw = pnn->arHiddenWeight + (size_t) anActive[i] * cHidden + h; \
+            const float_vector scalevec = _mm256_broadcast_ss(arScale + anActive[i]); \
+            DO(HIDDEN_STEP); \
+        } \
+        DO(HIDDEN_STORE); \
+        h += (NV) * VEC_SIZE; \
+    }
+
+#define DO8(M) M(0); M(1); M(2); M(3); M(4); M(5); M(6); M(7)
+#define DO4(M) M(0); M(1); M(2); M(3)
+#define DO2(M) M(0); M(1)
+#define DO1(M) M(0)
+
+#if defined(USE_FMA3)
+#define OUTPUT_STEP(k) sum##k = _mm256_fmadd_ps(vec0, _mm256_load_ps(prWeight + (k) * cHidden + j), sum##k)
+#else
+#define OUTPUT_STEP(k) sum##k = _mm256_add_ps(sum##k, _mm256_mul_ps(vec0, _mm256_load_ps(prWeight + (k) * cHidden + j)))
+#endif
+#define OUTPUT_ZERO(k) float_vector sum##k = _mm256_setzero_ps()
+#define OUTPUT_END(k) \
+    { \
+        SSE_ALIGN(float r[8]); \
+        float_vector t = _mm256_hadd_ps(sum##k, sum##k); \
+        t = _mm256_hadd_ps(t, t); \
+        _mm256_store_ps(r, t); \
+        arOutput[i + (k)] = sigmoid(-pnn->rBetaOutput * (r[0] + r[4] + pnn->arOutputThreshold[i + (k)])); \
+    }
+
+#define OUTPUT_BLOCK(NO, DO) \
+    { \
+        DO(OUTPUT_ZERO); \
+        for (j = 0; j < cVec * VEC_SIZE; j += VEC_SIZE) { \
+            const float_vector vec0 = _mm256_load_ps(ar + j); \
+            DO(OUTPUT_STEP); \
+        } \
+        DO(OUTPUT_END); \
+        i += (NO); \
+        prWeight += (NO) * cHidden; \
+    }
+
+#define DO5(M) M(0); M(1); M(2); M(3); M(4)
+
+/* For a byte m: the places of its set bits, lowest first, one per byte */
+static const uint64_t aanBitPlaces[256] = {
+    0x0000000000000000ULL, 0x0000000000000000ULL, 0x0000000000000001ULL, 0x0000000000000100ULL,
+    0x0000000000000002ULL, 0x0000000000000200ULL, 0x0000000000000201ULL, 0x0000000000020100ULL,
+    0x0000000000000003ULL, 0x0000000000000300ULL, 0x0000000000000301ULL, 0x0000000000030100ULL,
+    0x0000000000000302ULL, 0x0000000000030200ULL, 0x0000000000030201ULL, 0x0000000003020100ULL,
+    0x0000000000000004ULL, 0x0000000000000400ULL, 0x0000000000000401ULL, 0x0000000000040100ULL,
+    0x0000000000000402ULL, 0x0000000000040200ULL, 0x0000000000040201ULL, 0x0000000004020100ULL,
+    0x0000000000000403ULL, 0x0000000000040300ULL, 0x0000000000040301ULL, 0x0000000004030100ULL,
+    0x0000000000040302ULL, 0x0000000004030200ULL, 0x0000000004030201ULL, 0x0000000403020100ULL,
+    0x0000000000000005ULL, 0x0000000000000500ULL, 0x0000000000000501ULL, 0x0000000000050100ULL,
+    0x0000000000000502ULL, 0x0000000000050200ULL, 0x0000000000050201ULL, 0x0000000005020100ULL,
+    0x0000000000000503ULL, 0x0000000000050300ULL, 0x0000000000050301ULL, 0x0000000005030100ULL,
+    0x0000000000050302ULL, 0x0000000005030200ULL, 0x0000000005030201ULL, 0x0000000503020100ULL,
+    0x0000000000000504ULL, 0x0000000000050400ULL, 0x0000000000050401ULL, 0x0000000005040100ULL,
+    0x0000000000050402ULL, 0x0000000005040200ULL, 0x0000000005040201ULL, 0x0000000504020100ULL,
+    0x0000000000050403ULL, 0x0000000005040300ULL, 0x0000000005040301ULL, 0x0000000504030100ULL,
+    0x0000000005040302ULL, 0x0000000504030200ULL, 0x0000000504030201ULL, 0x0000050403020100ULL,
+    0x0000000000000006ULL, 0x0000000000000600ULL, 0x0000000000000601ULL, 0x0000000000060100ULL,
+    0x0000000000000602ULL, 0x0000000000060200ULL, 0x0000000000060201ULL, 0x0000000006020100ULL,
+    0x0000000000000603ULL, 0x0000000000060300ULL, 0x0000000000060301ULL, 0x0000000006030100ULL,
+    0x0000000000060302ULL, 0x0000000006030200ULL, 0x0000000006030201ULL, 0x0000000603020100ULL,
+    0x0000000000000604ULL, 0x0000000000060400ULL, 0x0000000000060401ULL, 0x0000000006040100ULL,
+    0x0000000000060402ULL, 0x0000000006040200ULL, 0x0000000006040201ULL, 0x0000000604020100ULL,
+    0x0000000000060403ULL, 0x0000000006040300ULL, 0x0000000006040301ULL, 0x0000000604030100ULL,
+    0x0000000006040302ULL, 0x0000000604030200ULL, 0x0000000604030201ULL, 0x0000060403020100ULL,
+    0x0000000000000605ULL, 0x0000000000060500ULL, 0x0000000000060501ULL, 0x0000000006050100ULL,
+    0x0000000000060502ULL, 0x0000000006050200ULL, 0x0000000006050201ULL, 0x0000000605020100ULL,
+    0x0000000000060503ULL, 0x0000000006050300ULL, 0x0000000006050301ULL, 0x0000000605030100ULL,
+    0x0000000006050302ULL, 0x0000000605030200ULL, 0x0000000605030201ULL, 0x0000060503020100ULL,
+    0x0000000000060504ULL, 0x0000000006050400ULL, 0x0000000006050401ULL, 0x0000000605040100ULL,
+    0x0000000006050402ULL, 0x0000000605040200ULL, 0x0000000605040201ULL, 0x0000060504020100ULL,
+    0x0000000006050403ULL, 0x0000000605040300ULL, 0x0000000605040301ULL, 0x0000060504030100ULL,
+    0x0000000605040302ULL, 0x0000060504030200ULL, 0x0000060504030201ULL, 0x0006050403020100ULL,
+    0x0000000000000007ULL, 0x0000000000000700ULL, 0x0000000000000701ULL, 0x0000000000070100ULL,
+    0x0000000000000702ULL, 0x0000000000070200ULL, 0x0000000000070201ULL, 0x0000000007020100ULL,
+    0x0000000000000703ULL, 0x0000000000070300ULL, 0x0000000000070301ULL, 0x0000000007030100ULL,
+    0x0000000000070302ULL, 0x0000000007030200ULL, 0x0000000007030201ULL, 0x0000000703020100ULL,
+    0x0000000000000704ULL, 0x0000000000070400ULL, 0x0000000000070401ULL, 0x0000000007040100ULL,
+    0x0000000000070402ULL, 0x0000000007040200ULL, 0x0000000007040201ULL, 0x0000000704020100ULL,
+    0x0000000000070403ULL, 0x0000000007040300ULL, 0x0000000007040301ULL, 0x0000000704030100ULL,
+    0x0000000007040302ULL, 0x0000000704030200ULL, 0x0000000704030201ULL, 0x0000070403020100ULL,
+    0x0000000000000705ULL, 0x0000000000070500ULL, 0x0000000000070501ULL, 0x0000000007050100ULL,
+    0x0000000000070502ULL, 0x0000000007050200ULL, 0x0000000007050201ULL, 0x0000000705020100ULL,
+    0x0000000000070503ULL, 0x0000000007050300ULL, 0x0000000007050301ULL, 0x0000000705030100ULL,
+    0x0000000007050302ULL, 0x0000000705030200ULL, 0x0000000705030201ULL, 0x0000070503020100ULL,
+    0x0000000000070504ULL, 0x0000000007050400ULL, 0x0000000007050401ULL, 0x0000000705040100ULL,
+    0x0000000007050402ULL, 0x0000000705040200ULL, 0x0000000705040201ULL, 0x0000070504020100ULL,
+    0x0000000007050403ULL, 0x0000000705040300ULL, 0x0000000705040301ULL, 0x0000070504030100ULL,
+    0x0000000705040302ULL, 0x0000070504030200ULL, 0x0000070504030201ULL, 0x0007050403020100ULL,
+    0x0000000000000706ULL, 0x0000000000070600ULL, 0x0000000000070601ULL, 0x0000000007060100ULL,
+    0x0000000000070602ULL, 0x0000000007060200ULL, 0x0000000007060201ULL, 0x0000000706020100ULL,
+    0x0000000000070603ULL, 0x0000000007060300ULL, 0x0000000007060301ULL, 0x0000000706030100ULL,
+    0x0000000007060302ULL, 0x0000000706030200ULL, 0x0000000706030201ULL, 0x0000070603020100ULL,
+    0x0000000000070604ULL, 0x0000000007060400ULL, 0x0000000007060401ULL, 0x0000000706040100ULL,
+    0x0000000007060402ULL, 0x0000000706040200ULL, 0x0000000706040201ULL, 0x0000070604020100ULL,
+    0x0000000007060403ULL, 0x0000000706040300ULL, 0x0000000706040301ULL, 0x0000070604030100ULL,
+    0x0000000706040302ULL, 0x0000070604030200ULL, 0x0000070604030201ULL, 0x0007060403020100ULL,
+    0x0000000000070605ULL, 0x0000000007060500ULL, 0x0000000007060501ULL, 0x0000000706050100ULL,
+    0x0000000007060502ULL, 0x0000000706050200ULL, 0x0000000706050201ULL, 0x0000070605020100ULL,
+    0x0000000007060503ULL, 0x0000000706050300ULL, 0x0000000706050301ULL, 0x0000070605030100ULL,
+    0x0000000706050302ULL, 0x0000070605030200ULL, 0x0000070605030201ULL, 0x0007060503020100ULL,
+    0x0000000007060504ULL, 0x0000000706050400ULL, 0x0000000706050401ULL, 0x0000070605040100ULL,
+    0x0000000706050402ULL, 0x0000070605040200ULL, 0x0000070605040201ULL, 0x0007060504020100ULL,
+    0x0000000706050403ULL, 0x0000070605040300ULL, 0x0000070605040301ULL, 0x0007060504030100ULL,
+    0x0000070605040302ULL, 0x0007060504030200ULL, 0x0007060504030201ULL, 0x0706050403020100ULL
+};
+
+/* the number of bits set in a byte */
+static const unsigned char acBitCount[256] = {
+    0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5,
+    1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
+    1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
+    2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
+    1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
+    2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
+    2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
+    3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7, 4, 5, 5, 6, 5, 6, 6, 7, 5, 6, 6, 7, 6, 7, 7, 8
+};
+
+/* lanes 0 to 2 and 4 to 6 of a vector of base inputs: the first three inputs
+ * of two points */
+static const union {
+    int32_t i32[VEC_SIZE];
+    float_vector ps;
+} binary_mask = { {
+-1, -1, -1, 0, -1, -1, -1, 0}};
+
+/* The same sums in the same order as EvaluateSSE below, node by node and
+ * output by output, so the same results bit for bit; what changes is where
+ * the running sums are kept. EvaluateSSE adds one input's weights to all the
+ * hidden nodes in memory, then the next input's: every addition waits for
+ * the store of the one before. Here the inputs that are not zero are listed
+ * first, then the nodes are taken 64 at a time with their sums in registers.
+ * The outputs are summed five side by side instead of one after another. */
+static void
+EvaluateAVX(const neuralnet * restrict pnn, const float arInput[], float ar[], float arOutput[])
+{
+    const unsigned int cHidden = pnn->cHidden;
+    const unsigned int cInput = pnn->cInput;
+    const unsigned int cVec = cHidden >> LOG2VEC_SIZE;
+    /* which inputs are base inputs, four to a point: EvaluateSSE takes the
+     * first three as 1 when they are not 0, and passes over the fourth
+     * without looking when the third is 0 */
+    const unsigned int cBase = (cInput != 214) ? 200 : 0;
+    /* the inputs that are not zero, lowest first (no net has more than 256
+     * inputs: NeuralNetEvaluateSSE() checks), and every input's value, the
+     * first three of a point as 1 */
+    unsigned char anActive[cInput + VEC_SIZE];
+    SSE_ALIGN(float arScale[cInput + VEC_SIZE]);
+    unsigned int cActive = 0;
+    unsigned int i, j, h, g;
+    const float *prWeight;
+
+    for (g = 0; g < cInput; g += VEC_SIZE) {
+        float_vector v;
+        unsigned int m;
+        uint64_t places;
+
+        if (likely(g + VEC_SIZE <= cInput)) {
+            v = _mm256_loadu_ps(arInput + g);
+        } else {
+            /* the last few: the rest of the vector as zeros */
+            SSE_ALIGN(float arLast[VEC_SIZE]) = { 0.0f };
+
+            for (i = 0; g + i < cInput; i++)
+                arLast[i] = arInput[g + i];
+            v = _mm256_load_ps(arLast);
+        }
+
+        m = ~(unsigned int) _mm256_movemask_ps(_mm256_cmp_ps(v, _mm256_setzero_ps(), _CMP_EQ_OQ)) & 0xff;
+
+        if (g < cBase) {
+            /* no fourth input without the third */
+            m &= ~((~m & 0x44) << 1);
+            v = _mm256_blendv_ps(v, ones.ps, binary_mask.ps);
+        }
+
+        _mm256_store_ps(arScale + g, v);
+
+        places = aanBitPlaces[m] + g * 0x0101010101010101ULL;
+        memcpy(anActive + cActive, &places, sizeof(places));
+        cActive += acBitCount[m];
+    }
+
+    /* Calculate activity at hidden nodes */
+    h = 0;
+    while (cHidden - h >= 8 * VEC_SIZE)
+        HIDDEN_BLOCK(8, DO8);
+    if (cHidden - h >= 4 * VEC_SIZE)
+        HIDDEN_BLOCK(4, DO4);
+    if (cHidden - h >= 2 * VEC_SIZE)
+        HIDDEN_BLOCK(2, DO2);
+    if (cHidden - h >= VEC_SIZE)
+        HIDDEN_BLOCK(1, DO1);
+
+    {
+        const float_vector scalevec = _mm256_set1_ps(-pnn->rBetaHidden);
+        float *par;
+
+        for (par = ar, i = cVec; i; i--, par += VEC_SIZE) {
+            float_vector vec = _mm256_load_ps(par);
+            vec = _mm256_mul_ps(vec, scalevec);
+            vec = sigmoid_ps(vec);
+            _mm256_store_ps(par, vec);
+        }
+    }
+
+    /* Calculate activity at output nodes */
+    prWeight = pnn->arOutputWeight;
+    i = 0;
+    while (pnn->cOutput - i >= 5)
+        OUTPUT_BLOCK(5, DO5);
+    while (pnn->cOutput - i >= 1)
+        OUTPUT_BLOCK(1, DO1);
+
+    _mm256_zeroupper();
+}
+
+#endif                          /* USE_AVX */
+
+#if !defined(USE_AVX)
+
 static void
 EvaluateSSE(const neuralnet * restrict pnn, const float arInput[], float ar[], float arOutput[])
 {
@@ -563,6 +807,8 @@ EvaluateSSE(const neuralnet * restrict pnn, const float arInput[], float ar[], f
 #endif
 }
 
+#endif                          /* not USE_AVX */
+
 
 extern int
 NeuralNetEvaluateSSE(const neuralnet * restrict pnn, /*lint -e{818} */ float arInput[],
@@ -576,7 +822,12 @@ NeuralNetEvaluateSSE(const neuralnet * restrict pnn, /*lint -e{818} */ float arI
     g_assert(sse_aligned(arInput));
 #endif
 
+#if defined(USE_AVX)
+    g_assert(pnn->cInput <= 256);
+    EvaluateAVX(pnn, arInput, ar, arOutput);
+#else
     EvaluateSSE(pnn, arInput, ar, arOutput);
+#endif
     return 0;
 }
 
