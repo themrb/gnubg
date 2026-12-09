@@ -1028,6 +1028,13 @@ AnalyzeGame(listOLD * plGame, int wait)
                 pParentTask = pt;
                 pt = (AnalyseMoveTask *) g_malloc(sizeof(AnalyseMoveTask));
                 pParentTask->task.pLinkedTask = (Task *) pt;
+            } else if (!pNextmr && !pParentTask) {
+                /* A double that is the game's last record (not yet
+                 * answered): nothing follows to link it to, so it is
+                 * analysed by itself. It was left out, and its task
+                 * leaked. */
+                multi_debug("add task: analysis");
+                MT_AddTask((Task *) pt, TRUE);
             }
         } else {
             if (pParentTask) {
