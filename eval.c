@@ -5892,6 +5892,17 @@ FindBestMove(int anMove[8], int nDice0, int nDice1,
     return FindBestMovePlied(anMove, nDice0, nDice1, anBoard, pci, pec ? pec : &ecBasic, pec ? pec->nPlies : 0, aamf);
 }
 
+/* As CompareMoves(), but of two moves with the same score the one evaluated
+ * deeper comes first */
+static int
+CompareMovesDeeperFirst(const move * pm0, const move * pm1)
+{
+    if (pm0->rScore == pm1->rScore && pm0->esMove.ec.nPlies != pm1->esMove.ec.nPlies)
+        return pm0->esMove.ec.nPlies > pm1->esMove.ec.nPlies ? -1 : 1;
+
+    return CompareMoves(pm0, pm1);
+}
+
 extern int
 FindnSaveBestMoves(movelist * pml, int nDice0, int nDice1, const TanBoard anBoard, positionkey * keyMove, const
                    int fAnalyse, float rThr, const cubeinfo * pci, const evalcontext * pec,
@@ -5999,36 +6010,63 @@ FindnSaveBestMoves(movelist * pml, int nDice0, int nDice1, const TanBoard anBoar
 
         /*
          * If fAnalyse is true we don't want to have a move evaluated at a
-         * lower ply to appear better than a one evaluated at a higher ply:
-         * re-evaluate it at the ply of the previous move
+         * lower ply to appear better than those the filters kept for a
+         * higher one. A move that does is evaluated deeper, one ply of the
+         * filters at a time, for as long as it does.
+         *
+         * It is compared with the moves as the filters left them, not with
+         * others evaluated deeper here: those may land far below, and each
+         * would then bring along every shallower move still above it, in
+         * some positions the whole list.
+         *
+         * Moves with equal scores are often many, when the opponent doubles
+         * the player out after any of them. A deeper evaluation may tell
+         * them apart, so they are taken to 2-ply, which is cheap, but no
+         * deeper, and the deeper come first.
          */
 
-        int fChanged;
+        float arLimit[MAX_FILTER_PLIES + 1];    /* lowest score at this ply or deeper */
+        unsigned int nTop = 0;
 
-        do {
-            fChanged = 0;
-            for (i = 1; i < pml->cMoves; i++) {
-                if (pml->amMoves[i].esMove.ec.nPlies < pml->amMoves[i-1].esMove.ec.nPlies
-                    && pml->amMoves[i].rScore >= pml->amMoves[i-1].rScore) {
-                    float limit = pml->amMoves[i-1].rScore;
-                    fChanged = 1;
-                    for (unsigned int j = i; j < pml->cMoves; j++)
-                        if (pml->amMoves[j].rScore >= limit) {
-                            ScoreMove(NULL, pml->amMoves + j, pci, pec, pml->amMoves[i-1].esMove.ec.nPlies);
-                            limit = MIN(limit, pml->amMoves[j].rScore);
-                        }
-                }
-                /* Re-evaluation from ply to ply+1 raised the move i-1 among
-                 * those evaluated at ply+2. Evaluate it at ply+2 as well.
-                 */
-                if (pml->amMoves[i].esMove.ec.nPlies > pml->amMoves[i-1].esMove.ec.nPlies) {
-                    fChanged = 1;
-                    ScoreMove(NULL, pml->amMoves + i - 1, pci, pec, pml->amMoves[i].esMove.ec.nPlies);
+        for (i = 0; i <= MAX_FILTER_PLIES; i++)
+            arLimit[i] = FLT_MAX;
+
+        for (i = 0; i < pml->cMoves; i++) {
+            unsigned int nPly = MIN(pml->amMoves[i].esMove.ec.nPlies, MAX_FILTER_PLIES);
+
+            nTop = MAX(nTop, pml->amMoves[i].esMove.ec.nPlies);
+            for (unsigned int j = 0; j <= nPly; j++)
+                arLimit[j] = MIN(arLimit[j], pml->amMoves[i].rScore);
+        }
+
+        for (i = 0; i < pml->cMoves; i++) {
+            move *pmi = pml->amMoves + i;
+
+            while (pmi->esMove.ec.nPlies < nTop) {
+                const unsigned int nPly = pmi->esMove.ec.nPlies;
+                unsigned int nNext = nPly + 1;
+                float rLimit;
+
+                while (nNext < nTop && nNext < MAX_FILTER_PLIES && mFilters[nNext].Accept < 0)
+                    nNext++;
+                if (nNext >= MAX_FILTER_PLIES)
+                    nNext = nTop;
+
+                rLimit = arLimit[MIN(nNext, MAX_FILTER_PLIES)];
+
+                if (pmi->rScore < rLimit || (pmi->rScore == rLimit && nPly >= 2))
+                    break;
+
+                if (ScoreMove(NULL, pmi, pci, pec, nNext) < 0) {
+                    g_free(pm);
+                    pml->cMoves = 0;
+                    pml->amMoves = NULL;
+                    return -1;
                 }
             }
-            qsort(pml->amMoves, pml->cMoves, sizeof(move), (cfunc) CompareMoves);
+        }
 
-        } while (fChanged == 1);
+        qsort(pml->amMoves, pml->cMoves, sizeof(move), (cfunc) CompareMovesDeeperFirst);
     }
 
     /* Make sure that keyMove and top move are both
