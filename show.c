@@ -29,6 +29,7 @@
 #include <math.h>
 
 #include "backgammon.h"
+#include "analysis.h"
 #include "drawboard.h"
 #include "eval.h"
 #include "export.h"
@@ -377,6 +378,8 @@ CommandShowAnalysis(char *UNUSED(sz))
         outputl(_("Chequer play will be analysed."));
     } else
         outputl(_("Chequer play will not be analysed."));
+
+    outputl(ReplyRollsSetting());
 
     outputl("");
     for (i = 0; i < 2; ++i)

@@ -142,8 +142,10 @@ extern int MatchAnalysed(void);
 extern float LuckAnalysis(const TanBoard anBoard, int n0, int n1, matchstate * pms);
 /* which plays of an analysed roll keep their 21 reply rolls (moverecord.arr): 0 none (the default);
  * 1 the play made and the best play when they differ; 2 every play evaluated at the deepest ply and the play
- * made, MAX_REPLY_PLAYS at most. */
+ * made, MAX_REPLY_PLAYS at most. Set by "set analysis replyrolls off|pair|all". */
 extern int nAnalyseReplyRolls;
+/* what "show analysis" and "set analysis replyrolls" say of it */
+extern const char *ReplyRollsSetting(void);
 extern float LuckAnalysisRolls(const TanBoard anBoard, int n0, int n1, matchstate * pms, float aar[6][6], int *pf);
 extern lucktype Luck(float r);
 

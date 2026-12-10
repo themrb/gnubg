@@ -499,6 +499,11 @@ static command acSetAnalysis[] = {
       "analysed"), szONOFF, &cOnOff },
     { "player", CommandSetAnalysisPlayer,
       N_("Player specific options"), szPLAYER, acSetAnalysisPlayer },
+    { "replyrolls", CommandSetAnalysisReplyRolls,
+      N_("Select which moves of an analysed roll keep the opponent's 21 reply "
+      "rolls for the text export: off, pair (the move made and the best move, "
+      "where they differ) or all (every move analysed at the deepest ply and "
+      "the move made)"), szVALUE, NULL },
     { "threshold", NULL, N_("Specify levels for marking moves"), NULL,
       acSetAnalysisThreshold },
 #if defined(USE_GTK)

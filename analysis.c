@@ -289,6 +289,19 @@ LuckAnalysisRolls(const TanBoard anBoard, int n0, int n1, matchstate * pms, floa
 
 int nAnalyseReplyRolls = 0;
 
+extern const char *
+ReplyRollsSetting(void)
+{
+    switch (nAnalyseReplyRolls) {
+    case 1:
+        return _("Reply rolls will be kept for the move made and the best move, where they differ.");
+    case 2:
+        return _("Reply rolls will be kept for every move analysed at the deepest ply and the move made.");
+    default:
+        return _("Reply rolls will not be kept.");
+    }
+}
+
 /* keep the 21 reply rolls of the plays of pmr's analysed movelist that nAnalyseReplyRolls names
  * (EvaluateReplyRolls). pec is the evaluation the movelist was made with: a play left at fewer plies was still
  * evaluated under it (the cube efficiency goes by pec->nPlies). Called with the MT lock held, as AnalyzeMove() holds it; the evaluations run with it

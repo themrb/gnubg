@@ -54,6 +54,7 @@
 #endif                          /* HAVE_UNISTD_H */
 
 #include "backgammon.h"
+#include "analysis.h"
 #include "dice.h"
 #include "eval.h"
 #include "external.h"
@@ -350,6 +351,25 @@ CommandSetAnalysisLuck(char *sz)
     if (SetToggle("analysis luck", &fAnalyseDice, sz,
                   _("Dice rolls will be analysed."), _("Dice rolls will not be analysed.")) >= 0)
         UpdateSetting(&fAnalyseDice);
+}
+
+extern void
+CommandSetAnalysisReplyRolls(char *sz)
+{
+    static const char *const asz[] = { "off", "pair", "all" };
+    const char *pch = NextToken(&sz);
+    int i;
+
+    for (i = 0; pch && i < 3; i++)
+        if (!StrCaseCmp(pch, asz[i])) {
+            nAnalyseReplyRolls = i;
+            UpdateSetting(&nAnalyseReplyRolls);
+            outputl(ReplyRollsSetting());
+            return;
+        }
+
+    outputl(_("You must specify which moves keep their reply rolls: off, pair or all "
+              "(see `help set analysis replyrolls')."));
 }
 
 extern void
