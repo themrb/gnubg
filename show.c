@@ -378,6 +378,11 @@ CommandShowAnalysis(char *UNUSED(sz))
     } else
         outputl(_("Chequer play will not be analysed."));
 
+#if defined(USE_MULTITHREAD)
+    if (cMoveThreads > 1)
+        outputf(_("The evaluation of one move will use %u threads.\n"), cMoveThreads);
+#endif
+
     outputl("");
     for (i = 0; i < 2; ++i)
         outputf(_("Analyse %s's chequerplay and cube decisions: %s\n"),

@@ -137,6 +137,13 @@ extern void MT_SetResultFailed(void);
 extern void TLSCreate(TLSItem * pItem);
 extern unsigned int MT_GetNumThreads(void);
 
+/* several threads on one move ("set analysis movethreads") */
+typedef void (*MoveTaskFun) (void *data, unsigned int i);
+extern unsigned int cMoveThreads;       /* 1: off */
+extern unsigned int nMoveThreadsPlies;  /* an evaluation's 21 rolls are shared out at this many plies and up */
+extern void MT_SetMoveThreads(unsigned int num);
+extern void MT_RunMoveTasks(unsigned int n, MoveTaskFun fun, void *data);
+
 #define MT_GetTLD() ((ThreadLocalData *)TLSGet(td.tlsItem))
 #define MT_GetThreadID() ((ThreadLocalData *)TLSGet(td.tlsItem))->id
 #define MT_Get_nnState() ((ThreadLocalData *)TLSGet(td.tlsItem))->pnnState

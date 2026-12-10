@@ -494,6 +494,8 @@ static command acSetAnalysis[] = {
     { "movefilter", CommandSetAnalysisMoveFilter,
       N_("Set parameters for choosing moves to evaluate"),
       szFILTER, NULL},
+    { "movethreads", CommandSetAnalysisMoveThreads,
+      N_("Set how many threads share the evaluation of one move (1: one)"), szVALUE, NULL },
     { "moves", CommandSetAnalysisMoves,
       N_("Select whether chequer play will be "
       "analysed"), szONOFF, &cOnOff },
