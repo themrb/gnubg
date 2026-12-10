@@ -3252,6 +3252,8 @@ SaveEvaluationSettings(FILE * pf)
         fprintf(pf, "set threads 0\n");
     else
         fprintf(pf, "set threads %u\n", n);
+
+    fprintf(pf, "set analysis movethreads %u\n", cMoveThreads);
 #endif
 }
 
