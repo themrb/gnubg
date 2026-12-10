@@ -381,6 +381,11 @@ CommandShowAnalysis(char *UNUSED(sz))
 
     outputl(ReplyRollsSetting());
 
+#if defined(USE_MULTITHREAD)
+    if (cMoveThreads > 1)
+        outputf(_("The evaluation of one move will use %u threads.\n"), cMoveThreads);
+#endif
+
     if (fAnalyseLuckReply)
         outputl(_("Luck will be measured from the 21 rolls as the chequer play evaluation looks at them."));
 

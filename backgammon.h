@@ -683,6 +683,7 @@ extern void CommandSetAnalysisLuck(char *);
 extern void CommandSetAnalysisReplyRolls(char *);
 extern void CommandSetAnalysisLuckReply(char *);
 extern void CommandSetAnalysisMoveFilter(char *);
+extern void CommandSetAnalysisMoveThreads(char *);
 extern void CommandSetAnalysisMoves(char *);
 extern void CommandSetAnalysisPlayerAnalyse(char *);
 extern void CommandSetAnalysisPlayer(char *);

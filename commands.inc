@@ -494,6 +494,8 @@ static command acSetAnalysis[] = {
     { "movefilter", CommandSetAnalysisMoveFilter,
       N_("Set parameters for choosing moves to evaluate"),
       szFILTER, NULL},
+    { "movethreads", CommandSetAnalysisMoveThreads,
+      N_("Set how many threads share the evaluation of one move (1: one)"), szVALUE, NULL },
     { "luckreply", CommandSetAnalysisLuckReply,
       N_("Select whether the luck of a roll is measured from the 21 rolls as the "
       "chequer play evaluation looks at them (each roll's play chosen as the "

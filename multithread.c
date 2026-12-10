@@ -34,6 +34,7 @@
 #include "util.h"
 #include "drawboard.h" /*for FormatMove()*/
 #include "lib/simd.h"
+#include "lib/cache.h"
 
 #if defined(USE_MULTITHREAD)
 
@@ -190,6 +191,7 @@ void
 MT_SetNumThreads(unsigned int num)
 {
     if (num != td.numThreads) {
+        fCacheLocking = (num > 1 || cMoveThreads > 1);
         if (td.numThreads != 0)
             MT_CloseThreads();
         td.numThreads = num;
@@ -214,6 +216,174 @@ MT_SetNumThreads(unsigned int num)
             BasicCubefulRollout = BasicCubefulRolloutWithLocking;
         }
     }
+}
+
+/*
+ * several threads on one move.
+ *
+ * gnubg's own threads (above) each take a whole move of a game, or a rollout
+ * trial; one "analyse move" is one task on one of them. Here the work inside
+ * the evaluation of one move is shared out: MT_RunMoveTasks(n, fun, data)
+ * calls fun(data, 0) ... fun(data, n - 1), each once, on the calling thread
+ * and on up to cMoveThreads - 1 helpers, and returns when all have returned.
+ * A task may itself call MT_RunMoveTasks(). A thread waiting for its tasks to
+ * end on others helps with the tasks those have started in turn, and with
+ * no others, so that it is never late for its own.
+ *
+ * What the tasks write is the caller's to add up, in its own order: the
+ * answers must not depend on who finished first.
+ */
+
+typedef struct MoveGroup {
+    MoveTaskFun fun;
+    void *data;
+    unsigned int n;             /* tasks */
+    unsigned int iNext;         /* the next to be started */
+    unsigned int cDone;
+    struct MoveGroup *pgParent; /* the group whose task started this one */
+    struct MoveGroup *pgPrev, *pgNext;  /* the groups with tasks not yet started, oldest first */
+} MoveGroup;
+
+unsigned int cMoveThreads = 1;
+unsigned int nMoveThreadsPlies = 3;
+
+static GMutex mgMutex;          /* for everything below and every group's counters */
+static GCond mgCond;            /* a group was added, a group ended, or closing */
+static MoveGroup *pgFirst = NULL, *pgLast = NULL;
+static int fMoveThreadsClosing = FALSE;
+static GThread *apMoveThread[MAX_NUMTHREADS];
+static GPrivate mgCurrent = G_PRIVATE_INIT(NULL);      /* the group whose task this thread is in */
+
+/* Start the group's next task, run it, count it. mgMutex held on entry and on
+ * return. */
+static void
+MoveGroupRunOne(MoveGroup * pg)
+{
+    const unsigned int i = pg->iNext++;
+    gpointer pgOuter = g_private_get(&mgCurrent);
+
+    if (pg->iNext == pg->n) {
+        /* all started */
+        if (pg->pgPrev)
+            pg->pgPrev->pgNext = pg->pgNext;
+        else
+            pgFirst = pg->pgNext;
+        if (pg->pgNext)
+            pg->pgNext->pgPrev = pg->pgPrev;
+        else
+            pgLast = pg->pgPrev;
+    }
+    g_mutex_unlock(&mgMutex);
+
+    g_private_set(&mgCurrent, pg);
+    pg->fun(pg->data, i);
+    g_private_set(&mgCurrent, pgOuter);
+
+    g_mutex_lock(&mgMutex);
+    if (++pg->cDone == pg->n)
+        g_cond_broadcast(&mgCond);      /* pg is its owner's again once the mutex is let go */
+}
+
+static MoveGroup *
+MoveGroupBelow(const MoveGroup * pg)
+{
+    MoveGroup *p;
+    const MoveGroup *q;
+
+    for (p = pgFirst; p; p = p->pgNext)
+        for (q = p->pgParent; q; q = q->pgParent)
+            if (q == pg)
+                return p;
+
+    return NULL;
+}
+
+extern void
+MT_RunMoveTasks(unsigned int n, MoveTaskFun fun, void *data)
+{
+    MoveGroup g;
+
+    if (n == 0)
+        return;
+
+    g.fun = fun;
+    g.data = data;
+    g.n = n;
+    g.iNext = g.cDone = 0;
+    g.pgParent = g_private_get(&mgCurrent);
+    g.pgNext = NULL;
+
+    g_mutex_lock(&mgMutex);
+    g.pgPrev = pgLast;
+    if (pgLast)
+        pgLast->pgNext = &g;
+    else
+        pgFirst = &g;
+    pgLast = &g;
+    if (n > 1)
+        g_cond_broadcast(&mgCond);
+
+    while (g.iNext < g.n)
+        MoveGroupRunOne(&g);
+
+    while (g.cDone < g.n) {
+        MoveGroup *pg = MoveGroupBelow(&g);
+
+        if (pg)
+            MoveGroupRunOne(pg);
+        else
+            g_cond_wait(&mgCond, &mgMutex);
+    }
+    g_mutex_unlock(&mgMutex);
+}
+
+static SIMD_STACKALIGN gpointer
+MoveThreadFunction(void *tld)
+{
+    ThreadLocalData *pTLD = (ThreadLocalData *) tld;
+    int i;
+
+    TLSSetValue(td.tlsItem, (size_t) pTLD);
+
+    g_mutex_lock(&mgMutex);
+    while (!fMoveThreadsClosing) {
+        if (pgFirst)
+            MoveGroupRunOne(pgFirst);
+        else
+            g_cond_wait(&mgCond, &mgMutex);
+    }
+    g_mutex_unlock(&mgMutex);
+
+    g_free(pTLD->aMoves);
+    for (i = 0; i < 3; i++) {
+        g_free(pTLD->pnnState[i].savedBase);
+        g_free(pTLD->pnnState[i].savedIBase);
+    }
+    g_free(pTLD->pnnState);
+    g_free(pTLD);
+
+    return NULL;
+}
+
+/* Call it while nothing is being evaluated. */
+extern void
+MT_SetMoveThreads(unsigned int num)
+{
+    unsigned int i;
+
+    g_mutex_lock(&mgMutex);
+    fMoveThreadsClosing = TRUE;
+    g_cond_broadcast(&mgCond);
+    g_mutex_unlock(&mgMutex);
+    for (i = 1; i < cMoveThreads; i++)
+        g_thread_join(apMoveThread[i]);
+    fMoveThreadsClosing = FALSE;
+
+    cMoveThreads = CLAMP(num, 1, MAX_NUMTHREADS);
+    fCacheLocking = (td.numThreads > 1 || cMoveThreads > 1);
+
+    for (i = 1; i < cMoveThreads; i++)
+        apMoveThread[i] = g_thread_new("move", MoveThreadFunction, MT_CreateThreadLocalData(MAX_NUMTHREADS + i));
 }
 
 extern void

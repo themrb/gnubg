@@ -354,6 +354,29 @@ CommandSetAnalysisLuck(char *sz)
 }
 
 extern void
+CommandSetAnalysisMoveThreads(char *sz)
+{
+#if defined(USE_MULTITHREAD)
+    int n = ParseNumber(&sz);
+    int p;
+
+    if (n < 1 || n > MAX_NUMTHREADS) {
+        outputf(_("You must specify a number of threads from 1 to %d.\n"), MAX_NUMTHREADS);
+        return;
+    }
+
+    /* for measuring: the fewest plies whose 21 rolls are shared out */
+    if ((p = ParseNumber(&sz)) > 0)
+        nMoveThreadsPlies = p;
+
+    MT_SetMoveThreads(n);
+    outputf(_("The evaluation of one move will use %d thread(s).\n"), n);
+#else
+    (void) sz;
+#endif
+}
+
+extern void
 CommandSetAnalysisLuckReply(char *sz)
 {
     if (SetToggle("analysis luckreply", &fAnalyseLuckReply, sz,

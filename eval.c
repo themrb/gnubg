@@ -5726,10 +5726,30 @@ PrefetchMoveEvals(const move * pm, const cubeinfo * pci, const evalcontext * pec
     }
 }
 
+#if defined(USE_MULTITHREAD)
+typedef struct {
+    movelist *pml;
+    const cubeinfo *pci;
+    const evalcontext *pec;
+    int nPlies;
+    int fFailed;
+} scoremovestask;
+
+static void
+ScoreMovesTask(void *data, unsigned int i)
+{
+    scoremovestask *psmt = (scoremovestask *) data;
+
+    if (ScoreMove(NULL, psmt->pml->amMoves + i, psmt->pci, psmt->pec, psmt->nPlies) < 0)
+        MT_SafeSet(&psmt->fFailed, TRUE);
+}
+#endif
+
 static int
 ScoreMoves(movelist * pml, const cubeinfo * pci, const evalcontext * pec, int nPlies)
 {
     unsigned int i;
+    int fScored = FALSE;
     int r = 0;                  /* return value */
     NNState *nnStates = MT_Get_nnState();
 
@@ -5744,8 +5764,26 @@ ScoreMoves(movelist * pml, const cubeinfo * pci, const evalcontext * pec, int nP
     }
 
 
+#if defined(USE_MULTITHREAD)
+    if (nPlies > 0 && cMoveThreads > 1 && pml->cMoves > 1) {
+        /* the moves shared out among the threads, then compared in their
+         * own order below */
+        scoremovestask smt;
+
+        smt.pml = pml;
+        smt.pci = pci;
+        smt.pec = pec;
+        smt.nPlies = nPlies;
+        smt.fFailed = FALSE;
+        MT_RunMoveTasks(pml->cMoves, ScoreMovesTask, &smt);
+        if (MT_SafeGet(&smt.fFailed))
+            return -1;
+        fScored = TRUE;
+    }
+#endif
+
     for (i = 0; i < pml->cMoves; i++) {
-        if (ScoreMove(nnStates, pml->amMoves + i, pci, pec, nPlies) < 0) {
+        if (!fScored && ScoreMove(nnStates, pml->amMoves + i, pci, pec, nPlies) < 0) {
             r = -1;
             break;
         }
@@ -6146,6 +6184,64 @@ GeneralEvaluationEPlied(NNState * nnStates, float arOutput[NUM_ROLLOUT_OUTPUTS],
 
 }
 
+#if defined(USE_MULTITHREAD)
+/* One of EvaluatePositionCubeful4()'s 21 rolls, as its loop evaluates it, on
+ * whichever thread: see MT_RunMoveTasks(). */
+typedef struct {
+    const unsigned int (*anBoard)[25];
+    const cubeinfo *aci;
+    int cci2;                   /* cube positions in aci[] */
+    const cubeinfo *pciMove;
+    const evalcontext *pec;
+    int nPlies;
+    int usePrune;
+    int fFailed;
+    float (*aar)[NUM_OUTPUTS];  /* [21] */
+    float *arCf;                /* [21 * cci2] */
+} rolltask;
+
+static SIMD_AVX_STACKALIGN void
+RollTask(void *data, unsigned int iRoll)
+{
+    rolltask *prt = (rolltask *) data;
+    SSE_ALIGN(float ar[NUM_OUTPUTS]);
+    TanBoard anBoardNew;
+    cubeinfo ciMove, ciMoveOpp;
+    int n0 = 1, n1 = 1;
+
+    /* 11 21 22 31 32 33 ... 66 */
+    while ((unsigned int) (n0 * (n0 + 1) / 2) <= iRoll)
+        n0++;
+    n1 = (int) iRoll - n0 * (n0 - 1) / 2 + 1;
+
+    if (MT_SafeGet(&fInterrupt)) {
+        errno = EINTR;
+        MT_SafeSet(&prt->fFailed, TRUE);
+        return;
+    }
+
+    memcpy(anBoardNew, prt->anBoard, sizeof(anBoardNew));
+    /* FindBestMoveInEval() turns its fMove over and back */
+    memcpy(&ciMove, prt->pciMove, sizeof(ciMove));
+
+    if (prt->usePrune)
+        FindBestMoveInEval(NULL, n0, n1, prt->anBoard, anBoardNew, &ciMove, prt->pec);
+    else
+        FindBestMovePlied(NULL, n0, n1, anBoardNew, &ciMove, prt->pec, 0, defaultFilters);
+
+    SwapSides(anBoardNew);
+
+    SetCubeInfo(&ciMoveOpp, ciMove.nCube, ciMove.fCubeOwner, !ciMove.fMove, ciMove.nMatchTo,
+                ciMove.anScore, ciMove.fCrawford, ciMove.fJacoby, ciMove.fBeavers, ciMove.bgv);
+
+    if (EvaluatePositionCubeful3(NULL, (ConstTanBoard) anBoardNew, ar, prt->arCf + iRoll * prt->cci2,
+                                 prt->aci, prt->cci2, &ciMoveOpp, prt->pec, prt->nPlies - 1, FALSE))
+        MT_SafeSet(&prt->fFailed, TRUE);
+
+    memcpy(prt->aar[iRoll], ar, sizeof(ar));
+}
+#endif
+
 static int
 EvaluatePositionCubeful4(NNState * nnStates, const TanBoard anBoard,
                          float arOutput[NUM_OUTPUTS],
@@ -6176,6 +6272,9 @@ EvaluatePositionCubeful4(NNState * nnStates, const TanBoard anBoard,
         TanBoard anBoardNew;
         int n0, n1;
         float r;
+        float (*aarRoll)[NUM_OUTPUTS] = NULL;
+        float *arCfRoll = NULL;
+        int iRoll = 0;
 
         int const usePrune = pec->fUsePrune && pec->rNoise == 0.0f && pciMove->bgv == VARIATION_STANDARD;
 
@@ -6189,40 +6288,70 @@ EvaluatePositionCubeful4(NNState * nnStates, const TanBoard anBoard,
 
         MakeCubePos(aciCubePos, cci, fTop, aci, TRUE);
 
+#if defined(USE_MULTITHREAD)
+        if (cMoveThreads > 1 && nPlies >= nMoveThreadsPlies) {
+            /* the 21 rolls shared out among the threads, then added up in
+             * the loop's own order below */
+            rolltask rt;
+
+            aarRoll = g_alloca(21 * sizeof(*aarRoll));
+            arCfRoll = (float *) g_alloca(21 * 2 * cci * sizeof(float));
+            rt.anBoard = anBoard;
+            rt.aci = aci;
+            rt.cci2 = 2 * cci;
+            rt.pciMove = pciMove;
+            rt.pec = pec;
+            rt.nPlies = (int) nPlies;
+            rt.usePrune = usePrune;
+            rt.fFailed = FALSE;
+            rt.aar = aarRoll;
+            rt.arCf = arCfRoll;
+            MT_RunMoveTasks(21, RollTask, &rt);
+            if (MT_SafeGet(&rt.fFailed))
+                return -1;
+        }
+#endif
+
         /* loop over rolls */
 
         for (n0 = 1; n0 <= 6; n0++) {
             for (n1 = 1; n1 <= n0; n1++) {
                 float w = (n0 == n1) ? 1.0f : 2.0f;
 
-                for (i = 0; i < 25; i++) {
-                    anBoardNew[0][i] = anBoard[0][i];
-                    anBoardNew[1][i] = anBoard[1][i];
-                }
-
-                if (MT_SafeGet(&fInterrupt)) {
-                    errno = EINTR;
-                    return -1;
-                }
-
-                if (usePrune) {
-                    FindBestMoveInEval(nnStates, n0, n1, anBoard, anBoardNew, pciMove, pec);
+                if (aarRoll) {
+                    memcpy(ar, aarRoll[iRoll], sizeof(ar));
+                    memcpy(arCfTemp, arCfRoll + iRoll * 2 * cci, 2 * cci * sizeof(float));
+                    iRoll++;
                 } else {
+                    for (i = 0; i < 25; i++) {
+                        anBoardNew[0][i] = anBoard[0][i];
+                        anBoardNew[1][i] = anBoard[1][i];
+                    }
 
-                    FindBestMovePlied(NULL, n0, n1, anBoardNew, pciMove, pec, 0, defaultFilters);
+                    if (MT_SafeGet(&fInterrupt)) {
+                        errno = EINTR;
+                        return -1;
+                    }
+
+                    if (usePrune) {
+                        FindBestMoveInEval(nnStates, n0, n1, anBoard, anBoardNew, pciMove, pec);
+                    } else {
+
+                        FindBestMovePlied(NULL, n0, n1, anBoardNew, pciMove, pec, 0, defaultFilters);
+                    }
+
+                    SwapSides(anBoardNew);
+
+                    SetCubeInfo(&ciMoveOpp,
+                                pciMove->nCube, pciMove->fCubeOwner,
+                                !pciMove->fMove, pciMove->nMatchTo,
+                                pciMove->anScore, pciMove->fCrawford, pciMove->fJacoby, pciMove->fBeavers, pciMove->bgv);
+
+                    /* Evaluate at 0-ply */
+                    if (EvaluatePositionCubeful3(nnStates, (ConstTanBoard) anBoardNew,
+                                                 ar, arCfTemp, aci, 2 * cci, &ciMoveOpp, pec, nPlies - 1, FALSE))
+                        return -1;
                 }
-
-                SwapSides(anBoardNew);
-
-                SetCubeInfo(&ciMoveOpp,
-                            pciMove->nCube, pciMove->fCubeOwner,
-                            !pciMove->fMove, pciMove->nMatchTo,
-                            pciMove->anScore, pciMove->fCrawford, pciMove->fJacoby, pciMove->fBeavers, pciMove->bgv);
-
-                /* Evaluate at 0-ply */
-                if (EvaluatePositionCubeful3(nnStates, (ConstTanBoard) anBoardNew,
-                                             ar, arCfTemp, aci, 2 * cci, &ciMoveOpp, pec, nPlies - 1, FALSE))
-                    return -1;
 
                 /* Sum up cubeless winning chances and cubeful equities */
 

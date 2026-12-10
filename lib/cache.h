@@ -49,6 +49,13 @@ typedef struct {
 /* name used in eval.c */
 typedef cacheNodeDetail evalcache;
 
+/* More than one thread may be in the cache: the NoLocking functions below then
+ * lock all the same. (Their callers, eval.c's NoLocking functions, are then the
+ * same machine code however many threads there are, so that the same sums
+ * are done in the same order: evallock.c's copy is compiled separately, with
+ * -ffast-math.) Set only while no evaluation is running. */
+extern int fCacheLocking;
+
 typedef struct {
     cacheNode *entries;
 
@@ -99,6 +106,11 @@ CachePrefetch(const evalCache * pc, const uint32_t l)
 static inline void
 CacheAddNoLocking(evalCache * pc, const cacheNodeDetail * e, const uint32_t l)
 {
+    if (fCacheLocking) {
+        CacheAddWithLocking(pc, e, l);
+        return;
+    }
+
     pc->entries[l].nd_secondary = pc->entries[l].nd_primary;
     pc->entries[l].nd_primary = *e;
 #if CACHE_STATS

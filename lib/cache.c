@@ -77,6 +77,8 @@ cache_unlock(evalCache * pc, uint32_t k)
 #endif                          /* USE_MULTITHREAD */
 
 
+int fCacheLocking = 0;
+
 static int
 CacheGetSize(unsigned int s)
 {
@@ -251,6 +253,9 @@ CacheLookupNoLocking(evalCache * restrict pc, const cacheNodeDetail * restrict e
 uint32_t
 CacheLookupSlotNoLocking(evalCache * restrict pc, const cacheNodeDetail * restrict e, uint32_t const l, float *restrict arOut, float * restrict arCubeful)
 {
+    if (fCacheLocking)
+        return CacheLookupSlotWithLocking(pc, e, l, arOut, arCubeful);
+
 
 #if CACHE_STATS
     ++pc->cLookup;
