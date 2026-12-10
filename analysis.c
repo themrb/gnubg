@@ -252,16 +252,74 @@ LuckNormal(const TanBoard anBoard, const int n0, const int n1, const cubeinfo * 
 
 }
 
+static float LuckAnalysisRollsReply(const TanBoard anBoard, int n0, int n1, matchstate * pms, float aar[6][6],
+                                    int *pf, const evalcontext * pecReply);
+
 extern float
 LuckAnalysis(const TanBoard anBoard, int n0, int n1, matchstate * pms)
 {
     return LuckAnalysisRolls(anBoard, n0, n1, pms, NULL, NULL);
 }
 
+/* "set analysis luckreply on|off" (off by default: the luck analysis is GNU's, ecLuck's). On, a roll's
+ * luck is made the way a play's evaluation looks at the roll after it: LuckReply(). */
+int fAnalyseLuckReply = FALSE;
+
+/* the luck of the roll n0, n1 (indexes 0..5, n0 >= n1) for the roller pci->fMove on anBoard, from the
+ * roller's 21 rolls as a cubeful evaluation of the position at pec's plies holds them (EvaluateReplyRolls(): the
+ * play of each roll chosen as the search chooses a reply, the position after it valued at pec->nPlies - 1 with the
+ * other side's proper cube action; all 21 alike). These are the figures the evaluation of the play before this
+ * roll averaged, and the cube decision's before it: with that in the cache they are lookups. aarOut gets the
+ * roller's equity after each roll. ERR_VAL when the evaluation holds no such figures (cubeless, 0 plies, noise):
+ * the caller falls back to LuckNormal(). */
+static float
+LuckReply(const TanBoard anBoard, const int n0, const int n1, const cubeinfo * pci, const evalcontext * pec,
+          float aarOut[6][6])
+{
+    TanBoard anBoardOpp;
+    cubeinfo ciOpp;
+    move m;
+    replyrolls rr;
+    float aar[6][6], rMean = 0.0f;
+    int i, j, iRoll = 0;
+
+    /* EvaluateReplyRolls() takes the play before the roll: the position as its mover sees it, the mover's cube */
+    memcpy(anBoardOpp, anBoard, sizeof(anBoardOpp));
+    SwapSides(anBoardOpp);
+    memset(&m, 0, sizeof(m));
+    PositionKey((ConstTanBoard) anBoardOpp, &m.key);
+    memcpy(&ciOpp, pci, sizeof(cubeinfo));
+    ciOpp.fMove = !pci->fMove;
+
+    if (EvaluateReplyRolls(&m, &ciOpp, pec, (int) pec->nPlies, &rr) != 0)
+        return ERR_VAL;
+
+    memset(aar, 0, sizeof(aar));
+    for (i = 5; i >= 0; i--)
+        for (j = i; j >= 0; j--, iRoll++) {
+            aar[i][j] = -rr.ar[iRoll];
+            rMean += (i == j) ? aar[i][j] : aar[i][j] * 2.0f;
+        }
+
+    if (aarOut)
+        memcpy(aarOut, aar, sizeof(aar));
+
+    return aar[n0][n1] - rMean / 36.0f;
+}
+
 /* LuckAnalysis, and the roller's equity after best play of each of the 21 rolls in aar (when not NULL);
  * *pf is TRUE when aar was filled (LuckNormal succeeded), FALSE otherwise (the opening roll, an error) */
 extern float
 LuckAnalysisRolls(const TanBoard anBoard, int n0, int n1, matchstate * pms, float aar[6][6], int *pf)
+{
+    return LuckAnalysisRollsReply(anBoard, n0, n1, pms, aar, pf, NULL);
+}
+
+/* LuckAnalysisRolls(); with pecReply (the chequer play evaluation of the analysis) and "set analysis
+ * luckreply on", by LuckReply() where it applies: *pf is then 16 + the plies each roll was valued at. */
+static float
+LuckAnalysisRollsReply(const TanBoard anBoard, int n0, int n1, matchstate * pms, float aar[6][6], int *pf,
+                       const evalcontext * pecReply)
 {
     cubeinfo ci;
     float r;
@@ -280,6 +338,17 @@ LuckAnalysisRolls(const TanBoard anBoard, int n0, int n1, matchstate * pms, floa
 
     if (is_init_board && n0 != n1)      /* FIXME: this fails if we return to the initial position after a few moves */
         return LuckFirst(anBoard, n0, n1, &ci, &ecLuck);
+
+    if (fAnalyseLuckReply && pecReply) {
+        r = LuckReply(anBoard, n0, n1, &ci, pecReply, aar);
+        if (r != ERR_VAL) {
+            if (pf && aar)
+                *pf = 16 + (int) pecReply->nPlies - 1;
+            return r;
+        }
+        if (MT_SafeGet(&fInterrupt))
+            return ERR_VAL;
+    }
 
     r = LuckNormal(anBoard, n0, n1, &ci, &ecLuck, aar);
     if (pf && aar && r != ERR_VAL)
@@ -764,8 +833,9 @@ AnalyzeMove(moverecord * pmr, matchstate * pms, const listOLD * plParentGame,
         /* luck analysis */
 
         if (fAnalyseDice) {
-            pmr->rLuck = LuckAnalysisRolls((ConstTanBoard) pms->anBoard, pmr->anDice[0], pmr->anDice[1], pms,
-                                           pmr->aarLuckRolls, &pmr->fLuckRolls);
+            pmr->rLuck = LuckAnalysisRollsReply((ConstTanBoard) pms->anBoard, pmr->anDice[0], pmr->anDice[1], pms,
+                                                pmr->aarLuckRolls, &pmr->fLuckRolls,
+                                                pesChequer && pesChequer->et == EVAL_EVAL ? &pesChequer->ec : NULL);
             pmr->lt = Luck(pmr->rLuck);
         }
 

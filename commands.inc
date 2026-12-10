@@ -494,6 +494,11 @@ static command acSetAnalysis[] = {
     { "movefilter", CommandSetAnalysisMoveFilter,
       N_("Set parameters for choosing moves to evaluate"),
       szFILTER, NULL},
+    { "luckreply", CommandSetAnalysisLuckReply,
+      N_("Select whether the luck of a roll is measured from the 21 rolls as the "
+      "chequer play evaluation looks at them (each roll's play chosen as the "
+      "search chooses a reply, valued one ply short of that evaluation) "
+      "instead of by the luck analysis' own evaluation"), szONOFF, &cOnOff },
     { "moves", CommandSetAnalysisMoves,
       N_("Select whether chequer play will be "
       "analysed"), szONOFF, &cOnOff },

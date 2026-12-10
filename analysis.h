@@ -147,6 +147,9 @@ extern int nAnalyseReplyRolls;
 /* what "show analysis" and "set analysis replyrolls" say of it */
 extern const char *ReplyRollsSetting(void);
 extern float LuckAnalysisRolls(const TanBoard anBoard, int n0, int n1, matchstate * pms, float aar[6][6], int *pf);
+/* "set analysis luckreply on|off": the luck of a roll from the 21 rolls as the chequer play evaluation
+ * looks at them (analysis.c LuckReply()); off by default */
+extern int fAnalyseLuckReply;
 extern lucktype Luck(float r);
 
 #endif

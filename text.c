@@ -435,7 +435,11 @@ TextPrintMoveAnalysis(GString * gsz, const matchstate * pms, moverecord * pmr)
          * best play of it, on one line; never translated: a program reads it */
         int i, j;
 
-        g_string_append_printf(gsz, "Luck rolls %s %u-ply:", ecLuck.fCubeful ? "cubeful" : "cubeless", ecLuck.nPlies);
+        if (pmr->fLuckRolls >= 16)      /* "set analysis luckreply on": LuckReply()'s, valued at that many plies */
+            g_string_append_printf(gsz, "Luck rolls cubeful reply %d-ply:", pmr->fLuckRolls - 16);
+        else
+            g_string_append_printf(gsz, "Luck rolls %s %u-ply:", ecLuck.fCubeful ? "cubeful" : "cubeless",
+                                   ecLuck.nPlies);
         for (i = 5; i >= 0; i--)
             for (j = i; j >= 0; j--)
                 g_string_append_printf(gsz, " %d%d %+.6f", i + 1, j + 1, pmr->aarLuckRolls[i][j]);

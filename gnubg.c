@@ -3026,6 +3026,7 @@ SaveAnalysisSettings(FILE * pf)
     fprintf(pf, "set analysis cube %s\n", fAnalyseCube ? "on" : "off");
     fprintf(pf, "set analysis luck %s\n", fAnalyseDice ? "on" : "off");
     fprintf(pf, "set analysis moves %s\n", fAnalyseMove ? "on" : "off");
+    fprintf(pf, "set analysis luckreply %s\n", fAnalyseLuckReply ? "on" : "off");
     fprintf(pf, "set analysis replyrolls %s\n",
             nAnalyseReplyRolls == 1 ? "pair" : nAnalyseReplyRolls == 2 ? "all" : "off");
     fprintf(pf, "set analysis player 0 analyse %s\n", afAnalysePlayers[0] ? "yes" : "no");

@@ -354,6 +354,15 @@ CommandSetAnalysisLuck(char *sz)
 }
 
 extern void
+CommandSetAnalysisLuckReply(char *sz)
+{
+    if (SetToggle("analysis luckreply", &fAnalyseLuckReply, sz,
+                  _("Luck will be measured from the 21 rolls as the chequer play evaluation looks at them."),
+                  _("Luck will be measured by the luck analysis' own evaluation.")) >= 0)
+        UpdateSetting(&fAnalyseLuckReply);
+}
+
+extern void
 CommandSetAnalysisReplyRolls(char *sz)
 {
     static const char *const asz[] = { "off", "pair", "all" };

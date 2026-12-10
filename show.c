@@ -381,6 +381,9 @@ CommandShowAnalysis(char *UNUSED(sz))
 
     outputl(ReplyRollsSetting());
 
+    if (fAnalyseLuckReply)
+        outputl(_("Luck will be measured from the 21 rolls as the chequer play evaluation looks at them."));
+
     outputl("");
     for (i = 0; i < 2; ++i)
         outputf(_("Analyse %s's chequerplay and cube decisions: %s\n"),

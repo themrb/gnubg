@@ -681,6 +681,7 @@ extern void CommandSetAnalysisLimit(char *);
 extern void CommandSetAnalysisLuckAnalysis(char *);
 extern void CommandSetAnalysisLuck(char *);
 extern void CommandSetAnalysisReplyRolls(char *);
+extern void CommandSetAnalysisLuckReply(char *);
 extern void CommandSetAnalysisMoveFilter(char *);
 extern void CommandSetAnalysisMoves(char *);
 extern void CommandSetAnalysisPlayerAnalyse(char *);
