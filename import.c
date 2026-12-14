@@ -231,11 +231,14 @@ ParseJF(FILE * fp, int *pnMatchTo, int *pfJacoby, int *pfTurn, char aszPlayer[2]
     if (fread(&c, 1, 1, fp) != 1)
         goto read_failed;
     for (i = 0; i < c; i++) {
-        if (fread(&aszPlayer[0][i], 1, 1, fp) != 1)
+        char chName;
+        if (fread(&chName, 1, 1, fp) != 1)
             goto read_failed;
+        if (i < MAX_NAME_LEN - 1)
+            aszPlayer[0][i] = chName;
     }
 
-    aszPlayer[0][c] = '\0';
+    aszPlayer[0][c < MAX_NAME_LEN - 1 ? c : MAX_NAME_LEN - 1] = '\0';
 
     if (nOpponent == 2)
         strcpy(aszPlayer[0], "Jellyfish");
@@ -244,10 +247,13 @@ ParseJF(FILE * fp, int *pnMatchTo, int *pfJacoby, int *pfTurn, char aszPlayer[2]
         goto read_failed;
 
     for (i = 0; i < c; i++) {
-        if (fread(&aszPlayer[1][i], 1, 1, fp) != 1)
+        char chName;
+        if (fread(&chName, 1, 1, fp) != 1)
             goto read_failed;
+        if (i < MAX_NAME_LEN - 1)
+            aszPlayer[1][i] = chName;
     }
-    aszPlayer[1][c] = '\0';
+    aszPlayer[1][c < MAX_NAME_LEN - 1 ? c : MAX_NAME_LEN - 1] = '\0';
 
     if (!ReadInt16(fp, &fSwapDice))
         goto read_failed;
@@ -281,10 +287,13 @@ ParseJF(FILE * fp, int *pnMatchTo, int *pfJacoby, int *pfTurn, char aszPlayer[2]
         goto read_failed;
 
     for (i = 0; i < c; i++) {
-        if (fread(&szLastMove[i], 1, 1, fp) != 1)
+        char chMove;
+        if (fread(&chMove, 1, 1, fp) != 1)
             goto read_failed;
+        if (i < (int) sizeof(szLastMove) - 1)
+            szLastMove[i] = chMove;
     }
-    szLastMove[c] = '\0';
+    szLastMove[c < (int) sizeof(szLastMove) - 1 ? c : (int) sizeof(szLastMove) - 1] = '\0';
     /* Stores whether the last move was played by JF If so, the move is stored in a string to be displayed in the
      * 'Show last' dialog box */
 
@@ -975,6 +984,7 @@ ImportGame(FILE * fp, int iGame, int nLength, bgvariation bgVariation, int fCube
             char *pos, *posid;
             TanBoard anBoard;
             char szcv[5], szco[2];
+            int nShift;
 
             pos = g_strndup(szLine + 10, 26);
             PositionFromXG(anBoard, pos);
@@ -987,7 +997,10 @@ ImportGame(FILE * fp, int iGame, int nLength, bgvariation bgVariation, int fCube
                 sprintf(szcv, "1");
                 CommandSetCubeCentre(NULL);
             } else if (szLine[37] == '-') {
-                sprintf(szcv, "%d", 1 << (szLine[38] - '0'));
+                nShift = szLine[38] - '0';
+                if (nShift < 0 || nShift > 12)
+                    nShift = 0;
+                g_snprintf(szcv, sizeof(szcv), "%d", 1 << nShift);
                 /* FIXME:
                  * CommandSetCubeOwner() needs its argument to be writable
                  * CommandSetCubeOwner("1") coredumps
@@ -995,7 +1008,10 @@ ImportGame(FILE * fp, int iGame, int nLength, bgvariation bgVariation, int fCube
                 sprintf(szco, "0");
                 CommandSetCubeOwner(szco);
             } else {
-                sprintf(szcv, "%d", 1 << (szLine[37] - '0'));
+                nShift = szLine[37] - '0';
+                if (nShift < 0 || nShift > 12)
+                    nShift = 0;
+                g_snprintf(szcv, sizeof(szcv), "%d", 1 << nShift);
                 sprintf(szco, "1");
                 CommandSetCubeOwner(szco);
             }
@@ -1442,7 +1458,7 @@ ImportOldmovesGame(FILE * pf, int iGame, int nLength, int n0, int n1)
     pch = buf;
     while (isspace(*pch))
         pch++;
-    strcpy(sz0, pch);
+    g_strlcpy(sz0, pch, MAX_NAME_LEN);
 
     pch = strstr(pNext, "is O");
     if (!pch)
@@ -1454,7 +1470,7 @@ ImportOldmovesGame(FILE * pf, int iGame, int nLength, int n0, int n1)
     pch = pNext;
     while (isspace(*pch))
         pch++;
-    strcpy(sz1, pch);
+    g_strlcpy(sz1, pch, MAX_NAME_LEN);
 
     /* consistency checks */
 
@@ -2321,7 +2337,7 @@ ImportSGG(FILE * pf, char *szFilename)
             psz = buf;
             while (isspace(*psz))
                 psz++;
-            strcpy(sz0, psz);
+            g_strlcpy(sz0, psz, MAX_NAME_LEN);
 
             psz = pNext + strlen(pNext);
             do
@@ -2331,7 +2347,7 @@ ImportSGG(FILE * pf, char *szFilename)
             psz = pNext;
             while (isspace(*psz))
                 psz++;
-            strcpy(sz1, psz);
+            g_strlcpy(sz1, psz, MAX_NAME_LEN);
             break;
         }
     }
@@ -3138,7 +3154,7 @@ ImportGAM(FILE * fp, char *UNUSED(szFilename))
         while (*pchRight != ' ' && *pchRight != '\t')
             pchRight++;
         *pchRight = '\0';
-        strcpy(ap[0].szName, szLine);
+        g_strlcpy(ap[0].szName, szLine, MAX_NAME_LEN);
 
         pchLeft = pchRight + 1;
         while (*pchLeft == ' ' || *pchLeft == '\t')
@@ -3147,7 +3163,7 @@ ImportGAM(FILE * fp, char *UNUSED(szFilename))
         while (*pchRight != ' ' && *pchRight != '\t' && *pchRight != '\n')
             pchRight++;
         *pchRight = '\0';
-        strcpy(ap[1].szName, pchLeft);
+        g_strlcpy(ap[1].szName, pchLeft, MAX_NAME_LEN);
 
         InitBoard(ms.anBoard, ms.bgv);
         ClearMoveRecord();
@@ -3271,9 +3287,9 @@ WritePartyGame(FILE * fp, char *gameStr, int ns)
                     }
                     *dest = '\0';
                 }
-                sprintf(buf, "%s: %s", roll, moveStr ? moveStr : "");
+                g_snprintf(buf, sizeof(buf), "%s: %s", roll, moveStr ? moveStr : "");
             } else /* !isdigit(*move) */
-                strcpy(buf, move);  /* Double/Take */
+                g_strlcpy(buf, move, sizeof(buf));  /* Double/Take */
         }
 
         if (side == 0)
