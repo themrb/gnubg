@@ -2414,7 +2414,7 @@ ParseTMGOptions(const char *sz, matchinfo * pmi, int *pfCrawfordRule,
     switch (i) {
     case 0:                    /* MatchID */
         pc = strchr(sz, ':') + 2;
-        sprintf(szTemp, _("TMG MatchID: %s"), pc);
+        g_snprintf(szTemp, sizeof(szTemp), _("TMG MatchID: %s"), pc);
         if ((pc2 = strchr(szTemp, '\n')) != 0)
             *pc2 = 0;
         pmi->pchComment = g_strdup(szTemp);
@@ -2424,7 +2424,7 @@ ParseTMGOptions(const char *sz, matchinfo * pmi, int *pfCrawfordRule,
     case 2:                    /* Player2: */
         if (sscanf(sz, "Player%1d: %*d %79s %*f", &j, szName) == 2)
             if ((j == 1 || j == 2) && *szName)
-                strcpy(ap[j - 1].szName, szName);
+                g_strlcpy(ap[j - 1].szName, szName, MAX_NAME_LEN);
         return 0;
 
     case 3:                    /* Stake: */
