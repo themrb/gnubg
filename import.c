@@ -3347,6 +3347,7 @@ ConvertPartyGammonFileToMat(FILE * partyFP, FILE * matFP)
                     newGame = g_malloc(sizeof(PartyGame));
                     memcpy(newGame, &pg, sizeof(PartyGame));
                     games = g_list_append(games, newGame);
+                    pg.gameStr = NULL;  /* now owned by newGame */
                 }
             }
             if (!StrCaseCmp(key, "MATCHLENGTH"))
