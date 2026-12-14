@@ -3731,7 +3731,8 @@ ConvertBGRoomFileToMat(FILE * bgrFP, FILE * matFP)
             outputerrf(_("Error parsing BGRoom file. Expected '-', got '%s'"), ptr);
             g_assert_not_reached();
         }
-        strcpy(player1, NextTokenGeneral(&value, " "));
+        ptr = NextTokenGeneral(&value, " ");
+        g_strlcpy(player1, ptr ? ptr : "", 128);
         ptr = NextTokenGeneral(&value, " ");    /* Skip '(0|X)' */
         fSwap = *(ptr + 1) == '0';
         ptr = NextTokenGeneral(&value, " ");    /* Skip 'vs.' */
@@ -3739,7 +3740,8 @@ ConvertBGRoomFileToMat(FILE * bgrFP, FILE * matFP)
             outputerrf(_("Error parsing BGRoom file. Expected 'vs.', got '%s'"), ptr);
             g_assert_not_reached();
         }
-        strcpy(player2, NextTokenGeneral(&value, " "));
+        ptr = NextTokenGeneral(&value, " ");
+        g_strlcpy(player2, ptr ? ptr : "", 128);
 
         if (fSwap) {
             tempptr = player1;
@@ -3839,7 +3841,7 @@ ConvertBGRoomFileToMat(FILE * bgrFP, FILE * matFP)
                 if (!strcmp(value, "can't move"))
                     value[0] = '\0';
 
-                sprintf(outBuf, "%d%d: %s", dice1, dice2, value);
+                g_snprintf(outBuf, sizeof(outBuf), "%d%d: %s", dice1, dice2, value);
             }
             OutputMove(matFP, side, outBuf);
         }
