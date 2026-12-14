@@ -3273,11 +3273,11 @@ WritePartyGame(FILE * fp, char *gameStr, int ns)
                     /* Change bar -> 25, off -> 0 */
                     src = dest = moveStr;
                     while (*src) {
-                        if (*src == 'b') {
+                        if (*src == 'b' && src[1] && src[2]) {
                             *dest++ = '2';
                             *dest++ = '5';
                             src += 3;
-                        } else if (*src == 'o') {
+                        } else if (*src == 'o' && src[1] && src[2]) {
                             *dest++ = '0';
                             src += 3;
                         } else {
