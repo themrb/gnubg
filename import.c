@@ -354,7 +354,6 @@ ParseJF(FILE * fp, int *pnMatchTo, int *pfJacoby, int *pfTurn, char aszPlayer[2]
 
   read_failed:
     outputerr(_("Error reading Jellyfish file"));
-    fclose(fp);
     return -2;
 }
 
