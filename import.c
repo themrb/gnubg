@@ -2888,6 +2888,8 @@ ParseSnowieTxt(char *sz,
         case 4:
             /* player on roll */
             *pfTurn = atoi(pc);
+            if (*pfTurn != 0 && *pfTurn != 1)
+                return -1;
             break;
         case 5:
         case 6:
