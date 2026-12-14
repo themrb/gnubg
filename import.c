@@ -3317,9 +3317,9 @@ ConvertPartyGammonFileToMat(FILE * partyFP, FILE * matFP)
                     value[strlen(value) - 1] = '\0';
 
                 if (!StrCaseCmp(key, "PLAYER_1"))
-                    strcpy(p1, value);
+                    g_strlcpy(p1, value, sizeof(p1));
                 else if (!StrCaseCmp(key, "PLAYER_2"))
-                    strcpy(p2, value);
+                    g_strlcpy(p2, value, sizeof(p2));
                 else if (!StrCaseCmp(key, "GAMEPLAY"))
                     pg.gameStr = g_strdup(value);
                 else if (!StrCaseCmp(key, "SCORE1"))
