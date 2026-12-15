@@ -3609,7 +3609,7 @@ CommandImportParty(char *sz)
         } else
             outputerr(tmpfile);
     } else
-        outputerrf(_("Failed to convert BGRoom gam file to mat\n"));
+        outputerrf(_("Failed to convert PartyGammon gam file to mat\n"));
     g_unlink(tmpfile);
     g_free(tmpfile);
     fclose(matf);
