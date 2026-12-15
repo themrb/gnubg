@@ -3781,7 +3781,7 @@ ConvertBGRoomFileToMat(FILE * bgrFP, FILE * matFP)
                 g_free(player1);
                 return FALSE;
             }
-            while (buffer[strlen(buffer) - 1] == '\n' || buffer[strlen(buffer) - 1] == '\r')
+            while (strlen(buffer) > 0 && (buffer[strlen(buffer) - 1] == '\n' || buffer[strlen(buffer) - 1] == '\r'))
                 buffer[strlen(buffer) - 1] = '\0';
             if (!*buffer) {
                 if (doubled) {  /* Drop */
