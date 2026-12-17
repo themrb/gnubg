@@ -3584,6 +3584,7 @@ CommandImportParty(char *sz)
 {
     FILE *gamf, *matf;
     char *tmpfile;
+    int ok;
 
     sz = NextToken(&sz);
 
@@ -3612,7 +3613,11 @@ CommandImportParty(char *sz)
         return;
     }
 
-    if (ConvertPartyGammonFileToMat(gamf, matf)) {
+    ok = ConvertPartyGammonFileToMat(gamf, matf);
+    fclose(matf);
+    fclose(gamf);
+
+    if (ok) {
         FILE *pf;
         if ((pf = g_fopen(tmpfile, "r")) != NULL) {
             int rc = ImportMat(pf, tmpfile);
@@ -3630,8 +3635,6 @@ CommandImportParty(char *sz)
         outputerrf(_("Failed to convert PartyGammon gam file to mat\n"));
     g_unlink(tmpfile);
     g_free(tmpfile);
-    fclose(matf);
-    fclose(gamf);
 }
 
 extern void
@@ -3876,6 +3879,7 @@ CommandImportBGRoom(char *sz)
 {
     FILE *gamf, *matf;
     char *matfile;
+    int ok;
 
     sz = NextToken(&sz);
 
@@ -3897,7 +3901,11 @@ CommandImportBGRoom(char *sz)
         return;
     }
 
-    if (ConvertBGRoomFileToMat(gamf, matf)) {
+    ok = ConvertBGRoomFileToMat(gamf, matf);
+    fclose(gamf);
+    fclose(matf);
+
+    if (ok) {
         FILE *pf;
         if ((pf = g_fopen(matfile, "r")) != NULL) {
             int rc = ImportMat(pf, matfile);
@@ -3916,6 +3924,4 @@ CommandImportBGRoom(char *sz)
 
     g_unlink(matfile);
     g_free(matfile);
-    fclose(matf);
-    fclose(gamf);
 }
