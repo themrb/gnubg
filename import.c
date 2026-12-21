@@ -92,7 +92,7 @@ ParseSetDate(char *szFilename)
     // cppcheck-suppress knownConditionTrueFalse
     if (matchdate == NULL) {
         if (g_stat(szFilename, &filestat) == 0) {
-            matchdate = localtime((time_t *) & filestat.st_mtime);
+            matchdate = localtime(&filestat.st_mtime);
         }
     }
 
@@ -231,11 +231,14 @@ ParseJF(FILE * fp, int *pnMatchTo, int *pfJacoby, int *pfTurn, char aszPlayer[2]
     if (fread(&c, 1, 1, fp) != 1)
         goto read_failed;
     for (i = 0; i < c; i++) {
-        if (fread(&aszPlayer[0][i], 1, 1, fp) != 1)
+        char chName;
+        if (fread(&chName, 1, 1, fp) != 1)
             goto read_failed;
+        if (i < MAX_NAME_LEN - 1)
+            aszPlayer[0][i] = chName;
     }
 
-    aszPlayer[0][c] = '\0';
+    aszPlayer[0][c < MAX_NAME_LEN - 1 ? c : MAX_NAME_LEN - 1] = '\0';
 
     if (nOpponent == 2)
         strcpy(aszPlayer[0], "Jellyfish");
@@ -244,10 +247,13 @@ ParseJF(FILE * fp, int *pnMatchTo, int *pfJacoby, int *pfTurn, char aszPlayer[2]
         goto read_failed;
 
     for (i = 0; i < c; i++) {
-        if (fread(&aszPlayer[1][i], 1, 1, fp) != 1)
+        char chName;
+        if (fread(&chName, 1, 1, fp) != 1)
             goto read_failed;
+        if (i < MAX_NAME_LEN - 1)
+            aszPlayer[1][i] = chName;
     }
-    aszPlayer[1][c] = '\0';
+    aszPlayer[1][c < MAX_NAME_LEN - 1 ? c : MAX_NAME_LEN - 1] = '\0';
 
     if (!ReadInt16(fp, &fSwapDice))
         goto read_failed;
@@ -281,10 +287,13 @@ ParseJF(FILE * fp, int *pnMatchTo, int *pfJacoby, int *pfTurn, char aszPlayer[2]
         goto read_failed;
 
     for (i = 0; i < c; i++) {
-        if (fread(&szLastMove[i], 1, 1, fp) != 1)
+        char chMove;
+        if (fread(&chMove, 1, 1, fp) != 1)
             goto read_failed;
+        if (i < (int) sizeof(szLastMove) - 1)
+            szLastMove[i] = chMove;
     }
-    szLastMove[c] = '\0';
+    szLastMove[c < (int) sizeof(szLastMove) - 1 ? c : (int) sizeof(szLastMove) - 1] = '\0';
     /* Stores whether the last move was played by JF If so, the move is stored in a string to be displayed in the
      * 'Show last' dialog box */
 
@@ -345,7 +354,6 @@ ParseJF(FILE * fp, int *pnMatchTo, int *pfJacoby, int *pfTurn, char aszPlayer[2]
 
   read_failed:
     outputerr(_("Error reading Jellyfish file"));
-    fclose(fp);
     return -2;
 }
 
@@ -432,7 +440,7 @@ ImportJF(FILE * fp, char *UNUSED(szFileName))
         pmr->anDice[0] = anDice[0];
         pmr->anDice[1] = anDice[1];
         pmr->lt = LUCK_NONE;
-        pmr->rLuck = (float) ERR_VAL;
+        pmr->rLuck = ERR_VAL;
         AddMoveRecord(pmr);
     }
 
@@ -975,6 +983,7 @@ ImportGame(FILE * fp, int iGame, int nLength, bgvariation bgVariation, int fCube
             char *pos, *posid;
             TanBoard anBoard;
             char szcv[5], szco[2];
+            int nShift;
 
             pos = g_strndup(szLine + 10, 26);
             PositionFromXG(anBoard, pos);
@@ -987,7 +996,10 @@ ImportGame(FILE * fp, int iGame, int nLength, bgvariation bgVariation, int fCube
                 sprintf(szcv, "1");
                 CommandSetCubeCentre(NULL);
             } else if (szLine[37] == '-') {
-                sprintf(szcv, "%d", 1 << (szLine[38] - '0'));
+                nShift = szLine[38] - '0';
+                if (nShift < 0 || nShift > 12)
+                    nShift = 0;
+                g_snprintf(szcv, sizeof(szcv), "%d", 1 << nShift);
                 /* FIXME:
                  * CommandSetCubeOwner() needs its argument to be writable
                  * CommandSetCubeOwner("1") coredumps
@@ -995,7 +1007,10 @@ ImportGame(FILE * fp, int iGame, int nLength, bgvariation bgVariation, int fCube
                 sprintf(szco, "0");
                 CommandSetCubeOwner(szco);
             } else {
-                sprintf(szcv, "%d", 1 << (szLine[37] - '0'));
+                nShift = szLine[37] - '0';
+                if (nShift < 0 || nShift > 12)
+                    nShift = 0;
+                g_snprintf(szcv, sizeof(szcv), "%d", 1 << nShift);
                 sprintf(szco, "1");
                 CommandSetCubeOwner(szco);
             }
@@ -1442,7 +1457,7 @@ ImportOldmovesGame(FILE * pf, int iGame, int nLength, int n0, int n1)
     pch = buf;
     while (isspace(*pch))
         pch++;
-    strcpy(sz0, pch);
+    g_strlcpy(sz0, pch, MAX_NAME_LEN);
 
     pch = strstr(pNext, "is O");
     if (!pch)
@@ -1454,7 +1469,7 @@ ImportOldmovesGame(FILE * pf, int iGame, int nLength, int n0, int n1)
     pch = pNext;
     while (isspace(*pch))
         pch++;
-    strcpy(sz1, pch);
+    g_strlcpy(sz1, pch, MAX_NAME_LEN);
 
     /* consistency checks */
 
@@ -2321,7 +2336,7 @@ ImportSGG(FILE * pf, char *szFilename)
             psz = buf;
             while (isspace(*psz))
                 psz++;
-            strcpy(sz0, psz);
+            g_strlcpy(sz0, psz, MAX_NAME_LEN);
 
             psz = pNext + strlen(pNext);
             do
@@ -2331,7 +2346,7 @@ ImportSGG(FILE * pf, char *szFilename)
             psz = pNext;
             while (isspace(*psz))
                 psz++;
-            strcpy(sz1, psz);
+            g_strlcpy(sz1, psz, MAX_NAME_LEN);
             break;
         }
     }
@@ -2414,7 +2429,7 @@ ParseTMGOptions(const char *sz, matchinfo * pmi, int *pfCrawfordRule,
     switch (i) {
     case 0:                    /* MatchID */
         pc = strchr(sz, ':') + 2;
-        sprintf(szTemp, _("TMG MatchID: %s"), pc);
+        g_snprintf(szTemp, sizeof(szTemp), _("TMG MatchID: %s"), pc);
         if ((pc2 = strchr(szTemp, '\n')) != 0)
             *pc2 = 0;
         pmi->pchComment = g_strdup(szTemp);
@@ -2424,7 +2439,7 @@ ParseTMGOptions(const char *sz, matchinfo * pmi, int *pfCrawfordRule,
     case 2:                    /* Player2: */
         if (sscanf(sz, "Player%1d: %*d %79s %*f", &j, szName) == 2)
             if ((j == 1 || j == 2) && *szName)
-                strcpy(ap[j - 1].szName, szName);
+                g_strlcpy(ap[j - 1].szName, szName, MAX_NAME_LEN);
         return 0;
 
     case 3:                    /* Stake: */
@@ -2873,6 +2888,8 @@ ParseSnowieTxt(char *sz,
         case 4:
             /* player on roll */
             *pfTurn = atoi(pc);
+            if (*pfTurn != 0 && *pfTurn != 1)
+                return -1;
             break;
         case 5:
         case 6:
@@ -3138,7 +3155,7 @@ ImportGAM(FILE * fp, char *UNUSED(szFilename))
         while (*pchRight != ' ' && *pchRight != '\t')
             pchRight++;
         *pchRight = '\0';
-        strcpy(ap[0].szName, szLine);
+        g_strlcpy(ap[0].szName, szLine, MAX_NAME_LEN);
 
         pchLeft = pchRight + 1;
         while (*pchLeft == ' ' || *pchLeft == '\t')
@@ -3147,7 +3164,7 @@ ImportGAM(FILE * fp, char *UNUSED(szFilename))
         while (*pchRight != ' ' && *pchRight != '\t' && *pchRight != '\n')
             pchRight++;
         *pchRight = '\0';
-        strcpy(ap[1].szName, pchLeft);
+        g_strlcpy(ap[1].szName, pchLeft, MAX_NAME_LEN);
 
         InitBoard(ms.anBoard, ms.bgv);
         ClearMoveRecord();
@@ -3256,11 +3273,11 @@ WritePartyGame(FILE * fp, char *gameStr, int ns)
                     /* Change bar -> 25, off -> 0 */
                     src = dest = moveStr;
                     while (*src) {
-                        if (*src == 'b') {
+                        if (*src == 'b' && src[1] && src[2]) {
                             *dest++ = '2';
                             *dest++ = '5';
                             src += 3;
-                        } else if (*src == 'o') {
+                        } else if (*src == 'o' && src[1] && src[2]) {
                             *dest++ = '0';
                             src += 3;
                         } else {
@@ -3271,9 +3288,9 @@ WritePartyGame(FILE * fp, char *gameStr, int ns)
                     }
                     *dest = '\0';
                 }
-                sprintf(buf, "%s: %s", roll, moveStr ? moveStr : "");
+                g_snprintf(buf, sizeof(buf), "%s: %s", roll, moveStr ? moveStr : "");
             } else /* !isdigit(*move) */
-                strcpy(buf, move);  /* Double/Take */
+                g_strlcpy(buf, move, sizeof(buf));  /* Double/Take */
         }
 
         if (side == 0)
@@ -3317,9 +3334,9 @@ ConvertPartyGammonFileToMat(FILE * partyFP, FILE * matFP)
                     value[strlen(value) - 1] = '\0';
 
                 if (!StrCaseCmp(key, "PLAYER_1"))
-                    strcpy(p1, value);
+                    g_strlcpy(p1, value, sizeof(p1));
                 else if (!StrCaseCmp(key, "PLAYER_2"))
-                    strcpy(p2, value);
+                    g_strlcpy(p2, value, sizeof(p2));
                 else if (!StrCaseCmp(key, "GAMEPLAY"))
                     pg.gameStr = g_strdup(value);
                 else if (!StrCaseCmp(key, "SCORE1"))
@@ -3331,6 +3348,7 @@ ConvertPartyGammonFileToMat(FILE * partyFP, FILE * matFP)
                     newGame = g_malloc(sizeof(PartyGame));
                     memcpy(newGame, &pg, sizeof(PartyGame));
                     games = g_list_append(games, newGame);
+                    pg.gameStr = NULL;  /* now owned by newGame */
                 }
             }
             if (!StrCaseCmp(key, "MATCHLENGTH"))
@@ -3566,6 +3584,7 @@ CommandImportParty(char *sz)
 {
     FILE *gamf, *matf;
     char *tmpfile;
+    int ok;
 
     sz = NextToken(&sz);
 
@@ -3594,7 +3613,11 @@ CommandImportParty(char *sz)
         return;
     }
 
-    if (ConvertPartyGammonFileToMat(gamf, matf)) {
+    ok = ConvertPartyGammonFileToMat(gamf, matf);
+    fclose(matf);
+    fclose(gamf);
+
+    if (ok) {
         FILE *pf;
         if ((pf = g_fopen(tmpfile, "r")) != NULL) {
             int rc = ImportMat(pf, tmpfile);
@@ -3609,11 +3632,9 @@ CommandImportParty(char *sz)
         } else
             outputerr(tmpfile);
     } else
-        outputerrf(_("Failed to convert BGRoom gam file to mat\n"));
+        outputerrf(_("Failed to convert PartyGammon gam file to mat\n"));
     g_unlink(tmpfile);
     g_free(tmpfile);
-    fclose(matf);
-    fclose(gamf);
 }
 
 extern void
@@ -3731,7 +3752,8 @@ ConvertBGRoomFileToMat(FILE * bgrFP, FILE * matFP)
             outputerrf(_("Error parsing BGRoom file. Expected '-', got '%s'"), ptr);
             g_assert_not_reached();
         }
-        strcpy(player1, NextTokenGeneral(&value, " "));
+        ptr = NextTokenGeneral(&value, " ");
+        g_strlcpy(player1, ptr ? ptr : "", 128);
         ptr = NextTokenGeneral(&value, " ");    /* Skip '(0|X)' */
         fSwap = *(ptr + 1) == '0';
         ptr = NextTokenGeneral(&value, " ");    /* Skip 'vs.' */
@@ -3739,7 +3761,8 @@ ConvertBGRoomFileToMat(FILE * bgrFP, FILE * matFP)
             outputerrf(_("Error parsing BGRoom file. Expected 'vs.', got '%s'"), ptr);
             g_assert_not_reached();
         }
-        strcpy(player2, NextTokenGeneral(&value, " "));
+        ptr = NextTokenGeneral(&value, " ");
+        g_strlcpy(player2, ptr ? ptr : "", 128);
 
         if (fSwap) {
             tempptr = player1;
@@ -3779,7 +3802,7 @@ ConvertBGRoomFileToMat(FILE * bgrFP, FILE * matFP)
                 g_free(player1);
                 return FALSE;
             }
-            while (buffer[strlen(buffer) - 1] == '\n' || buffer[strlen(buffer) - 1] == '\r')
+            while (strlen(buffer) > 0 && (buffer[strlen(buffer) - 1] == '\n' || buffer[strlen(buffer) - 1] == '\r'))
                 buffer[strlen(buffer) - 1] = '\0';
             if (!*buffer) {
                 if (doubled) {  /* Drop */
@@ -3839,7 +3862,7 @@ ConvertBGRoomFileToMat(FILE * bgrFP, FILE * matFP)
                 if (!strcmp(value, "can't move"))
                     value[0] = '\0';
 
-                sprintf(outBuf, "%d%d: %s", dice1, dice2, value);
+                g_snprintf(outBuf, sizeof(outBuf), "%d%d: %s", dice1, dice2, value);
             }
             OutputMove(matFP, side, outBuf);
         }
@@ -3856,6 +3879,7 @@ CommandImportBGRoom(char *sz)
 {
     FILE *gamf, *matf;
     char *matfile;
+    int ok;
 
     sz = NextToken(&sz);
 
@@ -3877,7 +3901,11 @@ CommandImportBGRoom(char *sz)
         return;
     }
 
-    if (ConvertBGRoomFileToMat(gamf, matf)) {
+    ok = ConvertBGRoomFileToMat(gamf, matf);
+    fclose(gamf);
+    fclose(matf);
+
+    if (ok) {
         FILE *pf;
         if ((pf = g_fopen(matfile, "r")) != NULL) {
             int rc = ImportMat(pf, matfile);
@@ -3896,6 +3924,4 @@ CommandImportBGRoom(char *sz)
 
     g_unlink(matfile);
     g_free(matfile);
-    fclose(matf);
-    fclose(gamf);
 }

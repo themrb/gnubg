@@ -130,7 +130,7 @@ DrawColourBar(int playerCol, float x, float y, float first, float second)
     renderdata *prd = GetMainAppearance();
     for (i = 0; i < 4; i++) {
         if (display_is_2d(prd))
-            col[i] = (float) prd->aarColour[playerCol][i];
+            col[i] = prd->aarColour[playerCol][i];
         else
             col[i] = prd->ChequerMat[playerCol].ambientColour[i];
     }

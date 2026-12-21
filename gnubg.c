@@ -4393,7 +4393,7 @@ GetManualDice(unsigned int anDice[2])
                 goto TryAgain;
             }
 
-            anDice[i] = (int) (*pz - '0');
+            anDice[i] = *pz - '0';
             pz++;
         }
 

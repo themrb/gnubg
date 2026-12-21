@@ -167,7 +167,7 @@ NewMoveRecord(void)
     pmr->fPlayer = 0;
     pmr->anDice[0] = pmr->anDice[1] = 0;
     pmr->lt = LUCK_NONE;
-    pmr->rLuck = (float) ERR_VAL;
+    pmr->rLuck = ERR_VAL;
     pmr->esChequer.et = EVAL_NONE;
     pmr->nAnimals = 0;
     pmr->CubeDecPtr = &pmr->CubeDec;

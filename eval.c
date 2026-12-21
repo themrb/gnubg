@@ -6557,6 +6557,12 @@ EvaluatePositionCubeful4(NNState * nnStates, const TanBoard anBoard,
                         if (fabsf(rCl - rCf) > 0.0001f)
                             rCubeX = (rCfMoney - rCl) / (rCf - rCl);
 
+                        /* Keep cube efficiency an interpolation weight in match play. */
+                        if (rCubeX < 0.0f)
+                            rCubeX = 0.0f;
+                        else if (rCubeX > 1.0f)
+                            rCubeX = 1.0f;
+
                         arCf[ici] = Cl2CfMatch(arOutput, &aci[ici], rCubeX);
 
                         rCubeX = X;

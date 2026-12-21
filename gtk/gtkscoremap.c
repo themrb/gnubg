@@ -1785,7 +1785,7 @@ The function updates the decision text in each square.
     const quadrantdata * pq;
     PangoLayout *layout;
     PangoFontDescription *description;
-    int i=0,j=0, x,y;
+    int i = 0, j = 0, x, y;
     GtkAllocation allocation;
     gtk_widget_get_allocation(pw, &allocation);
     char buf[200];
@@ -1956,7 +1956,7 @@ The function updates the decision text in each square.
 #if GTK_CHECK_VERSION(3,0,0)
     gtk_render_layout(gtk_widget_get_style_context(pw), cr, (double)x, (double)y, layout);
 #else
-    gtk_paint_layout(gtk_widget_get_style(pw), gtk_widget_get_window(pw), GTK_STATE_NORMAL, TRUE, NULL, pw, NULL, (int) x, (int) y, layout);
+    gtk_paint_layout(gtk_widget_get_style(pw), gtk_widget_get_window(pw), GTK_STATE_NORMAL, TRUE, NULL, pw, NULL, x, y, layout);
 #endif
     pango_font_description_free (description);
     g_object_unref(layout);
@@ -2620,19 +2620,19 @@ BuildLabelFrame(scoremap *psm, GtkWidget * pwv, const char * frameTitle, const c
 #endif
     gtk_container_add(GTK_CONTAINER(pwFrame), pwh2);
 
-    for(i=0; i<labelStringsLen; i++) {
-        if (i==0) {
+    for(i = 0; i < labelStringsLen; i++) {
+        if (i == 0) {
             pw = pwx = gtk_radio_button_new_with_label(NULL, _(labelStrings[0])); // First radio button
         } else {
-            pw =  gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(pwx), _(labelStrings[i])); // Associate this to the other radio buttons
+            pw = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(pwx), _(labelStrings[i])); // Associate this to the other radio buttons
         }
         gtk_box_pack_start(GTK_BOX(pwh2), pw, FALSE, FALSE, 0);
         gtk_widget_set_tooltip_text(pw, _(frameToolTip));
         pi = (int *)g_malloc(sizeof(int));
-        *pi=(int)i; // here use "=(int)labelEnum[i];" and put it in the input of the function if needed, while
+        *pi = i; // here use "=(int)labelEnum[i];" and put it in the input of the function if needed, while
                     //  defining sth like " int labelEnum[] = { NUMBERS, ENGLISH, BOTH };" before calling the function
         g_object_set_data_full(G_OBJECT(pw), "user_data", pi, g_free);
-        if (toggleOption==i) // again use "if (DefaultLabel==labelEnum[i])" if needed
+        if (toggleOption == i) // again use "if (DefaultLabel==labelEnum[i])" if needed
             gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(pw), 1); //we set this to toggle it on in case it's the default option
         g_signal_connect(G_OBJECT(pw), "toggled", G_CALLBACK((*functionWhenToggled)), psm);
     }

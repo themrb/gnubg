@@ -1664,15 +1664,16 @@ GeneralCubeDecisionR(float aarOutput[2][NUM_ROLLOUT_OUTPUTS],
     float (*apOutput[2])[NUM_ROLLOUT_OUTPUTS];
     float (*apStdDev[2])[NUM_ROLLOUT_OUTPUTS];
     int (*apCubeDecTop[2]);
+
     apCubeDecTop[0] = afCubeDecTop;
     apCubeDecTop[1] = afCubeDecTop;
-    apStdDev[0] = (float (*)[NUM_ROLLOUT_OUTPUTS]) aarStdDev[0];
-    apStdDev[1] = (float (*)[NUM_ROLLOUT_OUTPUTS]) aarStdDev[1];
+    apStdDev[0] = &aarStdDev[0];
+    apStdDev[1] = &aarStdDev[1];
     apci[0] = &aci[0];
     apci[1] = &aci[1];
     apBoard[0] = apBoard[1] = anBoard;
-    apOutput[0] = (float (*)[NUM_ROLLOUT_OUTPUTS]) aarOutput;
-    apOutput[1] = (float (*)[NUM_ROLLOUT_OUTPUTS]) aarOutput + 1;
+    apOutput[0] = &aarOutput[0];
+    apOutput[1] = &aarOutput[1];
 
     if (pes == 0) {
         /* force rollout from sratch */

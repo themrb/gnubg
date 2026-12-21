@@ -1,5 +1,3 @@
-/* $Id: tr.c,v 1.16 2021/10/30 13:46:21 plm Exp $ */
-
 /*
  * $originalLog: tr.c,v $
  * Revision 1.9  1998/01/29  16:56:54  brianp
@@ -30,7 +28,6 @@
  * Initial revision
  *
  */
-
 
 /*
  * Tiled Rendering library
@@ -97,7 +94,7 @@ trNew(void)
         glGetIntegerv(GL_VIEWPORT, tr->ViewportSave);
     }
 
-    return (TRcontext *) tr;
+    return tr;
 }
 
 

@@ -88,9 +88,9 @@ metinfo miCurrent;
 
 
 /*
- * Calculate area under normal distribution curve (with mean rMu and 
+ * Calculate area under normal distribution curve (with mean rMu and
  * std.dev rSigma) from rMax to rMin.
- * 
+ *
  * Input:
  *   rMin, rMax: upper and lower integral limits
  *   rMu, rSigma: normal distribution parameters.
@@ -144,8 +144,8 @@ GetCubePrimeValue(int i, int j, int nCubeValue)
  *    iStart: score where met starts, e.g.
  *       iStart = 0 : 1-away, 1-away
  *       iStart = 15: 1-away, 16-away
- *    
- *   
+ *
+ *
  * Output:
  *    afMETPostCrawford: post-Crawford match equity table
  *
@@ -219,7 +219,7 @@ initMETZadeh(float aafMET[MAXSCORE][MAXSCORE],
 
     /*
      * D1bar (D2bar) is the equity of player 1 (2) at the drop point
-     * of player 2 (1) assuming dead cubes. 
+     * of player 2 (1) assuming dead cubes.
      * D1 (D2) is the equity of player 1 (2) at the drop point
      * of player 2 (1) assuming semiefficient recubes.
      */
@@ -384,12 +384,12 @@ GetPoints(float arOutput[5], const cubeinfo * pci, float arCP[2])
      * - anScore: the current score.
      * - nMatchTo: matchlength
      * - pci: value of cube, who's turn is it
-     * 
+     *
      *
      * Output:
      * - arCP : cash points with live cube
      * These points are necessary for the linear
-     * interpolation used in cubeless -> cubeful equity 
+     * interpolation used in cubeless -> cubeful equity
      * transformation.
      */
 
@@ -413,7 +413,7 @@ GetPoints(float arOutput[5], const cubeinfo * pci, float arCP[2])
 
     float aarMETResults[2][DTLBP1 + 1];
 
-    /* Gammon and backgammon ratio's. 
+    /* Gammon and backgammon ratio's.
      * Avoid division by zero in extreme cases. */
 
     if (!pci->fMove) {
@@ -658,7 +658,7 @@ GetDoublePointDeadCube(float arOutput[5], cubeinfo * pci)
 
 }
 
-/* 
+/*
  * Extend match equity table to MAXSCORE using
  * David Montgomery's extension algorithm. The formula
  * is independent of the values for score < nMaxScore.
@@ -832,15 +832,12 @@ static int
 initMETFromParameters(float aafMET[MAXSCORE][MAXSCORE], float aafMETPostCrawford[2][MAXSCORE], metparameters * pmp)
 {
 
-    if (!strcmp((char *) pmp->szName, "mec")) {
+    if (!strcmp(pmp->szName, "mec")) {
 
         float rG = 0.15f;
         float rWR = 0.5f;
         listOLD *pl;
         parameter *pp;
-
-        /* 
-         */
 
         /* obtain parameters */
 
@@ -848,9 +845,9 @@ initMETFromParameters(float aafMET[MAXSCORE][MAXSCORE], float aafMETPostCrawford
 
             pp = pl->p;
 
-            if (!strcmp((char *) pp->szName, "gammon-rate"))
+            if (!strcmp(pp->szName, "gammon-rate"))
                 rG = pp->value;
-            else if (!strcmp((char *) pp->szName, "win-rate"))
+            else if (!strcmp(pp->szName, "win-rate"))
                 rWR = pp->value;
 
         }
@@ -861,7 +858,7 @@ initMETFromParameters(float aafMET[MAXSCORE][MAXSCORE], float aafMETPostCrawford
 
         return 0;
 
-    } else if (!strcmp((char *) pmp->szName, "zadeh")) {
+    } else if (!strcmp(pmp->szName, "zadeh")) {
 
         float rG1 = 0.25f;
         float rG2 = 0.15f;
@@ -870,8 +867,8 @@ initMETFromParameters(float aafMET[MAXSCORE][MAXSCORE], float aafMETPostCrawford
         listOLD *pl;
         parameter *pp;
 
-        /* 
-         * Use Zadeh's formulae 
+        /*
+         * Use Zadeh's formulae
          */
 
         /* obtain parameters */
@@ -880,13 +877,13 @@ initMETFromParameters(float aafMET[MAXSCORE][MAXSCORE], float aafMETPostCrawford
 
             pp = pl->p;
 
-            if (!strcmp((char *) pp->szName, "gammon-rate-leader"))
+            if (!strcmp(pp->szName, "gammon-rate-leader"))
                 rG1 = pp->value;
-            else if (!strcmp((char *) pp->szName, "gammon-rate-trailer"))
+            else if (!strcmp(pp->szName, "gammon-rate-trailer"))
                 rG2 = pp->value;
-            else if (!strcmp((char *) pp->szName, "delta"))
+            else if (!strcmp(pp->szName, "delta"))
                 rDelta = pp->value;
-            else if (!strcmp((char *) pp->szName, "delta-bar"))
+            else if (!strcmp(pp->szName, "delta-bar"))
                 rDeltaBar = pp->value;
 
         }
@@ -912,7 +909,7 @@ static int
 initPostCrawfordMETFromParameters(float afMETPostCrawford[MAXSCORE], metparameters * pmp)
 {
 
-    if (!strcmp((char *) pmp->szName, "zadeh")) {
+    if (!strcmp(pmp->szName, "zadeh")) {
 
         float rG = 0.25f;
         float rFD2 = 0.015f;
@@ -920,8 +917,8 @@ initPostCrawfordMETFromParameters(float afMETPostCrawford[MAXSCORE], metparamete
         listOLD *pl;
         parameter *pp;
 
-        /* 
-         * Use Zadeh's formulae 
+        /*
+         * Use Zadeh's formulae
          */
 
         /* obtain parameters */
@@ -930,11 +927,11 @@ initPostCrawfordMETFromParameters(float afMETPostCrawford[MAXSCORE], metparamete
 
             pp = pl->p;
 
-            if (!strcmp((char *) pp->szName, "gammon-rate-trailer"))
+            if (!strcmp(pp->szName, "gammon-rate-trailer"))
                 rG = pp->value;
-            else if (!strcmp((char *) pp->szName, "free-drop-2-away"))
+            else if (!strcmp(pp->szName, "free-drop-2-away"))
                 rFD2 = pp->value;
-            else if (!strcmp((char *) pp->szName, "free-drop-4-away"))
+            else if (!strcmp(pp->szName, "free-drop-4-away"))
                 rFD4 = pp->value;
 
         }
@@ -944,7 +941,7 @@ initPostCrawfordMETFromParameters(float afMETPostCrawford[MAXSCORE], metparamete
         initPostCrawfordMET(afMETPostCrawford, 0, rG, rFD2, rFD4);
         return 0;
 
-    } else if (!strcmp((char *) pmp->szName, "mec")) {
+    } else if (!strcmp(pmp->szName, "mec")) {
 
         float rG = 0.25f;
         float rFD2 = 0.015f;
@@ -959,13 +956,13 @@ initPostCrawfordMETFromParameters(float afMETPostCrawford[MAXSCORE], metparamete
 
             pp = pl->p;
 
-            if (!strcmp((char *) pp->szName, "gammon-rate"))
+            if (!strcmp(pp->szName, "gammon-rate"))
                 rG = pp->value;
-            else if (!strcmp((char *) pp->szName, "free-drop-2-away"))
+            else if (!strcmp(pp->szName, "free-drop-2-away"))
                 rFD2 = pp->value;
-            else if (!strcmp((char *) pp->szName, "free-drop-4-away"))
+            else if (!strcmp(pp->szName, "free-drop-4-away"))
                 rFD4 = pp->value;
-            else if (!strcmp((char *) pp->szName, "win-rate"))
+            else if (!strcmp(pp->szName, "win-rate"))
                 rWR = pp->value;
 
         }
@@ -1430,7 +1427,7 @@ getGammonPrice(float arGammonPrice[4],
 
     if (fabsf(rWin - rCenter) > epsilon) {
 
-        /* this expression can be reduced to: 
+        /* this expression can be reduced to:
          * 2 * ( rWinGammon - rWin ) / ( rWin - rLose )
          * which is twice the "usual" gammon value */
 
@@ -1514,7 +1511,7 @@ InitMatchEquity(const char *szFileName)
 
     /* post-Crawford table */
     for (j = 0; j < 2; j++) {
-        if (!strcmp((char *) md.ampPostCrawford[j].szName, "explicit")) {
+        if (!strcmp(md.ampPostCrawford[j].szName, "explicit")) {
 
             /* copy and extend table */
 
@@ -1545,7 +1542,7 @@ InitMatchEquity(const char *szFileName)
     }
 
     /* pre-Crawford table */
-    if (!strcmp((char *) md.mpPreCrawford.szName, "explicit")) {        /* copy table */
+    if (!strcmp(md.mpPreCrawford.szName, "explicit")) {        /* copy table */
         for (i = 0; i < md.mi.nLength; i++)
             for (j = 0; j < md.mi.nLength; j++)
                 aafMET[i][j] = md.aarMET[i][j];
@@ -1710,20 +1707,20 @@ invertMET(void)
 
 /* given a match score, return a pair of arrays with the METs for
  * player0 and player 1 winning/losing including gammons & backgammons
- * 
- * if nCubePrime0 < 0, then we're only interested in the first
- * values in each array, using nCube. 
  *
- * Otherwise, if nCubePrime0 >= 0, we do another set of METs with 
- * both sides using nCubePrime0 
+ * if nCubePrime0 < 0, then we're only interested in the first
+ * values in each array, using nCube.
+ *
+ * Otherwise, if nCubePrime0 >= 0, we do another set of METs with
+ * both sides using nCubePrime0
  *
  * if nCubePrime1 >= 0, we do a third set using nCubePrime1
  *
  * FIXME ? It looks like if nCubePrime0 >= 0, nCubePrime1 is as well
  *         That could simplify the code below a little
  *
- * This reduces the *huge* number of calls to get equity table entries 
- * when analyzing matches by something like 40 times 
+ * This reduces the *huge* number of calls to get equity table entries
+ * when analyzing matches by something like 40 times
  */
 
 extern void
@@ -1744,7 +1741,7 @@ getMEMultiple(const int nScore0, const int nScore1, const int nMatchTo,
     /* figure out how many results we'll be returning */
     max_res = (nCubePrime0 < 0) ? DTLB + 1 : (nCubePrime1 < 0) ? DTLBP0 + 1 : DTLBP1 + 1;
 
-    /* set up a table of resulting match scores for all 
+    /* set up a table of resulting match scores for all
      * the results we're calculating */
     score0 = scores[0];
     score1 = scores[1];

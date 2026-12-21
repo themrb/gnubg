@@ -14,8 +14,6 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- *
- * $Id: shadow.c,v 1.33 2021/10/30 13:49:26 plm Exp $
  */
 
 #include "config.h"
@@ -113,7 +111,7 @@ draw_shadow_volume_to_stencil(const BoardData3d * bd3d)
     glDepthMask(GL_FALSE);
 
     /* Z-pass approach */
-    glStencilFunc(GL_ALWAYS, midStencilVal, (unsigned int) ~ 0u);
+    glStencilFunc(GL_ALWAYS, midStencilVal, ~ 0u);
 
     glCullFace(GL_FRONT);
     glStencilOp(GL_KEEP, GL_KEEP, GL_DECR);
@@ -146,7 +144,7 @@ shadowDisplay(const BoardData * bd, const BoardData3d * bd3d, const renderdata *
     draw_shadow_volume_to_stencil(bd3d);
 
     /* Pass 2: Redraw model, dim light in shadowed areas */
-    glStencilFunc(GL_NOTEQUAL, midStencilVal, (unsigned int) ~ 0);
+    glStencilFunc(GL_NOTEQUAL, midStencilVal, ~ 0u);
     glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
 
     glGetLightfv(GL_LIGHT0, GL_DIFFUSE, diffuse);

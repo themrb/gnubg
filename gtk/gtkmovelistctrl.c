@@ -15,8 +15,6 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- *
- * $Id: gtkmovelistctrl.c,v 1.32 2022/02/06 16:22:01 plm Exp $
  */
 
 #include "config.h"
@@ -109,7 +107,7 @@ static void
 custom_cell_renderer_movelist_init(CustomCellRendererMovelist * cellrendererprogress, gpointer UNUSED(g_class))
 {
     gtk_cell_renderer_set_padding(GTK_CELL_RENDERER(cellrendererprogress), 2, 2);
-    g_object_set(GTK_CELL_RENDERER(cellrendererprogress), "mode", (int) GTK_CELL_RENDERER_MODE_INERT, NULL);
+    g_object_set(GTK_CELL_RENDERER(cellrendererprogress), "mode", GTK_CELL_RENDERER_MODE_INERT, NULL);
 }
 
 
@@ -187,7 +185,7 @@ custom_cell_renderer_movelist_finalize(GObject * object)
  * {
  * CustomCellRendererMovelist  *cellprogress = CUSTOM_CELL_RENDERER_MOVELIST(object);
  * g_assert(param_id == 1);
- * 
+ *
  * g_value_set_pointer(value, cellprogress->pml);
  * }
  */
@@ -238,7 +236,7 @@ custom_cell_renderer_invalidate_size(void)
  * C
  * A2 Z Z Z s Z Z Z E
  * D
- * 
+ *
  * (Y - space)
  * (m - minus)
  */

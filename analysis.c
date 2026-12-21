@@ -2554,7 +2554,7 @@ cmark_cube_rollout(moverecord * pmr, gboolean destroy)
     FormatCubePositions(&ci, asz);
     RolloutProgressStart(&ci, 2, aarsStatistics, &pes->rc, asz, TRUE, &p);
     GeneralCubeDecisionR(aarOutput, aarStdDev, aarsStatistics,
-                         (ConstTanBoard) msBoard(), &ci, &pes->rc, pes, RolloutProgress, p);
+                         msBoard(), &ci, &pes->rc, pes, RolloutProgress, p);
 
     res = RolloutProgressEnd(&p, destroy);
 

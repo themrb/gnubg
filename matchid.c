@@ -259,7 +259,7 @@ MatchFromID(unsigned int anDice[2],
     /* get matchstate info from the key */
 
     return MatchFromKey((int *) anDice, pfTurn, pfResigned, pfDoubled, pfMove, pfCubeOwner, pfCrawford, pnMatchTo,
-                        (int *) anScore, pnCube, pfJacoby, pgs, auchKey);
+                        anScore, pnCube, pfJacoby, pgs, auchKey);
 }
 
 /*

@@ -1740,21 +1740,21 @@ RenderChequers(renderdata * prd, unsigned char *puch0,
                 }
 
                 BUFX(iy, ix, 0) =
-                    clamp((diffuse * (float) prd->aarColour[0][0] * (float) prd->aarColour[0][3] + specular_x) * 64.0f);
+                    clamp((diffuse * prd->aarColour[0][0] * prd->aarColour[0][3] + specular_x) * 64.0f);
                 BUFX(iy, ix, 1) =
-                    clamp((diffuse * (float) prd->aarColour[0][1] * (float) prd->aarColour[0][3] + specular_x) * 64.0f);
+                    clamp((diffuse * prd->aarColour[0][1] * prd->aarColour[0][3] + specular_x) * 64.0f);
                 BUFX(iy, ix, 2) =
-                    clamp((diffuse * (float) prd->aarColour[0][2] * (float) prd->aarColour[0][3] + specular_x) * 64.0f);
+                    clamp((diffuse * prd->aarColour[0][2] * prd->aarColour[0][3] + specular_x) * 64.0f);
 
                 BUFO(iy, ix, 0) =
-                    clamp((diffuse * (float) prd->aarColour[1][0] * (float) prd->aarColour[1][3] + specular_o) * 64.0f);
+                    clamp((diffuse * prd->aarColour[1][0] * prd->aarColour[1][3] + specular_o) * 64.0f);
                 BUFO(iy, ix, 1) =
-                    clamp((diffuse * (float) prd->aarColour[1][1] * (float) prd->aarColour[1][3] + specular_o) * 64.0f);
+                    clamp((diffuse * prd->aarColour[1][1] * prd->aarColour[1][3] + specular_o) * 64.0f);
                 BUFO(iy, ix, 2) =
-                    clamp((diffuse * (float) prd->aarColour[1][2] * (float) prd->aarColour[1][3] + specular_o) * 64.0f);
+                    clamp((diffuse * prd->aarColour[1][2] * prd->aarColour[1][3] + specular_o) * 64.0f);
 
-                BUFX(iy, ix, 3) = clamp(0xFF * 0.25f * ((float) (4 - in) + ((1.0f - (float) prd->aarColour[0][3]) * diffuse)));
-                BUFO(iy, ix, 3) = clamp(0xFF * 0.25f * ((float) (4 - in) + ((1.0f - (float) prd->aarColour[1][3]) * diffuse)));
+                BUFX(iy, ix, 3) = clamp(0xFF * 0.25f * ((float) (4 - in) + ((1.0f - prd->aarColour[0][3]) * diffuse)));
+                BUFO(iy, ix, 3) = clamp(0xFF * 0.25f * ((float) (4 - in) + ((1.0f - prd->aarColour[1][3]) * diffuse)));
             }
             x_loop += 2.0f / (float) size;
         }
@@ -2246,12 +2246,12 @@ RenderPips(renderdata * prd, unsigned char *puch0, unsigned char *puch1, int nSt
 
             for (i = 0; i < 3; i++)
                 *puch0++ =
-                    clamp((diffuse * (float) prd->aarDiceDotColour[0][i] + specular_x) * 64.0f +
+                    clamp((diffuse * prd->aarDiceDotColour[0][i] + specular_x) * 64.0f +
                           (float) (4 - in) * dice_top[0][i]);
 
             for (i = 0; i < 3; i++)
                 *puch1++ =
-                    clamp((diffuse * (float) prd->aarDiceDotColour[1][i] + specular_o) * 64.0f +
+                    clamp((diffuse * prd->aarDiceDotColour[1][i] + specular_o) * 64.0f +
                           (float) (4 - in) * dice_top[1][i]);
 
             x_loop += 2.0f / (float) prd->nSize;

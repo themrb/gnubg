@@ -14,8 +14,6 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- *
- * $Id: misc3d.c,v 1.148 2023/07/04 20:51:08 plm Exp $
  */
 
 #include "config.h"
@@ -232,7 +230,7 @@ static void
 CreateTexture(unsigned int *pID, int width, int height, const unsigned char *bits)
 {
     /* Create texture */
-    glGenTextures(1, (unsigned int *) pID);
+    glGenTextures(1, pID);
     glBindTexture(GL_TEXTURE_2D, *pID);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -559,7 +557,7 @@ static void
 DeleteTexture(Texture * texture)
 {
     if (texture->texID)
-        glDeleteTextures(1, (unsigned int *) & texture->texID);
+        glDeleteTextures(1, &texture->texID);
 
     texture->texID = 0;
 }

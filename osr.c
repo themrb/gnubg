@@ -17,8 +17,6 @@
  *
  *
  * Inspired from osr.cc from fibs2html <fibs2html.sourceforge.net>
- *
- * $Id: osr.c,v 1.45 2022/10/22 18:27:59 plm Exp $
  */
 
 /*lint -e514 */
@@ -316,7 +314,7 @@ FindBestMoveOSR2(unsigned int anBoard[25], const unsigned int anDice[2], unsigne
  * Find (and move) best move in one side rollout.
  *
  * Input
- *    anBoard: the board 
+ *    anBoard: the board
  *    anDice: the roll (dice 1 = dice 2)
  *    pnOut: current number of chequers outside home quadrant
  *
@@ -521,7 +519,7 @@ FindBestMoveOSR4(unsigned int anBoard[25], const unsigned int nDice, unsigned in
  * Find (and move) best move in one sided rollout.
  *
  * Input
- *    anBoard: the board 
+ *    anBoard: the board
  *    anDice: the roll (dice 1 is assumed to be lower than dice 2)
  *    pnOut: current number of chequers outside home quadrant
  *
@@ -583,7 +581,7 @@ osr(unsigned int anBoard[25], const unsigned int iGame, const unsigned int nGame
  *
  * Input:
  *   nGames: number of simulations
- *   anBoard: the board 
+ *   anBoard: the board
  *   nOut: number of chequers outside home quadrant
  *
  * Output:
@@ -641,12 +639,12 @@ rollOSR(const unsigned int nGames, const unsigned int anBoard[25], const unsigne
 
     /* scale resulting probabilities */
 
-    for (i = 0; i < (unsigned int) nMaxProbs; ++i) {
+    for (i = 0; i < nMaxProbs; ++i) {
         arProbs[i] /= (float)nGames;
         /* printf ( "arProbs[%d]=%f\n", i, arProbs[ i ] ); */
     }
 
-    /* calculate gammon probs. 
+    /* calculate gammon probs.
      * (prob. of getting inside home quadrant in i rolls */
 
     for (i = 0; i < nMaxGammonProbs; ++i) {
@@ -664,10 +662,10 @@ rollOSR(const unsigned int nGames, const unsigned int anBoard[25], const unsigne
  * Input:
  *   anBoard: one side of the board
  *   nGames: number of simulations
- *   
+ *
  * Output:
  *   an: ???
- *   arProb: array of probabilities (ar[ i ] is the prob. that player 
+ *   arProb: array of probabilities (ar[ i ] is the prob. that player
  *           bears off in i moves)
  *   arGammonProb: gammon probabilities
  *
@@ -795,7 +793,7 @@ bgProb(const unsigned int anBoard[25],
  * Calculate race probabilities using one sided rollouts.
  *
  * Input:
- *   anBoard: the current board 
+ *   anBoard: the current board
  *            (assumed to be a race position without contact)
  *   nGames:  the number of simulations to perform
  *

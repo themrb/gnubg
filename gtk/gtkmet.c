@@ -149,13 +149,13 @@ GTKWriteMET(const unsigned int nRows, const unsigned int nCols, const unsigned i
         if (i == nAway1) {
             gtk_widget_set_name(GTK_WIDGET(pw), "gnubg-met-matching-score");
         }
-	g_free(sz);
+        g_free(sz);
     }
 
     /* header for columns */
 
     for (unsigned int i = 0; i < nRows; i++) {
-	gchar *sz = g_strdup_printf(_("%u-away"), i + 1);
+        gchar *sz = g_strdup_printf(_("%u-away"), i + 1);
 
 #if GTK_CHECK_VERSION(3,0,0)
         gtk_grid_attach(GTK_GRID(pwGrid), pw = gtk_label_new(sz), 0, i + 1, 1, 1);
@@ -258,7 +258,7 @@ GTKShowMatchEquityTable(const unsigned int nMatchTo, const int anScore[2])
     gtk_container_add(GTK_CONTAINER(DialogArea(pwDialog, DA_BUTTONS)), pwInvertButton);
     gtk_container_add(GTK_CONTAINER(DialogArea(pwDialog, DA_BUTTONS)), pwLoad);
 
-    mw.pwPreCrawford = GTKWriteMET((unsigned) mw.nMatchTo, (unsigned) mw.nMatchTo, mw.anAway[0], mw.anAway[1]);
+    mw.pwPreCrawford = GTKWriteMET(mw.nMatchTo, mw.nMatchTo, mw.anAway[0], mw.anAway[1]);
     gtk_notebook_append_page(GTK_NOTEBOOK(pwNotebook), mw.pwPreCrawford, gtk_label_new(_("Pre-Crawford")));
 
     for (int i = 0; i < 2; i++) {
@@ -268,7 +268,7 @@ GTKShowMatchEquityTable(const unsigned int nMatchTo, const int anScore[2])
         mw.apwPostCrawford[i] = GTKWriteMET(nMatchTo, 1, mw.anAway[i], mw.anAway[!i]);
         gtk_notebook_append_page(GTK_NOTEBOOK(pwNotebook), mw.apwPostCrawford[i], gtk_label_new(sz));
 
-	g_free(sz);
+        g_free(sz);
     }
 
     gtk_window_set_default_size(GTK_WINDOW(pwDialog), 500, 300);

@@ -14,8 +14,6 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- *
- * $Id: gtkcolour3d.c,v 1.70 2022/07/26 20:32:22 plm Exp $
  */
 
 #include "config.h"
@@ -178,9 +176,9 @@ UpdateColourPreview(void)
     gtk_color_button_get_array(GTK_COLOR_BUTTON(pcpSpecular), specular);
 
     tempTexture = col3d.textureInfo;    /* Remember texture, as setupmat resets it */
-    SetupMat(&col3d, (float) ambient[0], (float) ambient[1], (float) ambient[2],
-             (float) diffuse[0], (float) diffuse[1], (float) diffuse[2],
-             (float) specular[0], (float) specular[1], (float) specular[2],
+    SetupMat(&col3d, ambient[0], ambient[1], ambient[2],
+             diffuse[0], diffuse[1], diffuse[2],
+             specular[0], specular[1], specular[2],
              (int) gtk_adjustment_get_value(padjShine), opacityValue);
     col3d.textureInfo = tempTexture;
 

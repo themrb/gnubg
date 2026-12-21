@@ -2461,7 +2461,7 @@ ShowDetailedAnalysis(GtkWidget * button, AnalysisDetails * pDetails)
     gtk_container_add(GTK_CONTAINER(pwFrame), pwvbox);
 
     box_append_compat(GTK_BOX(pwvbox),
-                      pDetails->pwCube = EvalWidget(pDetails->esCube, (movefilter *) & pDetails->mfCube[9],
+                      pDetails->pwCube = EvalWidget(pDetails->esCube, &pDetails->mfCube[9],
                                                     NULL, pDetails->mfCube != NULL), FALSE, FALSE, 0);
 
     if (pDetails->cubeDisabled)
@@ -2841,7 +2841,7 @@ BuildRadioButtons(GtkWidget* pwvbox, GtkWidget* apwScoreMapFrame[], const char* 
         box_append_compat(GTK_BOX(pwh2), apwScoreMapFrame[i], FALSE, FALSE, 0);
         gtk_widget_set_tooltip_text(apwScoreMapFrame[i], _(frameToolTip));
         pi = (int*)g_malloc(sizeof(int));
-        *pi = (int)i; // here use "=(int)labelEnum[i];" and put it in the input of the function if needed, while
+        *pi = i; // here use "=(int)labelEnum[i];" and put it in the input of the function if needed, while
              //  defining sth like " int labelEnum[] = { NUMBERS, ENGLISH, BOTH };" before calling the function
         g_object_set_data_full(G_OBJECT(apwScoreMapFrame[i]), "user_data", pi, g_free);
         if (toggleDefault == i) // again use "if (DefaultLabel==labelEnum[i])" if needed
