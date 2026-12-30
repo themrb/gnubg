@@ -45,6 +45,19 @@ MT_CloseThreads(void)
     return;
 }
 
+/* One move's evaluation stays on one thread here: multithread.c is not linked in. */
+unsigned int cMoveThreads = 1;
+unsigned int nMoveThreadsPlies = 3;
+
+extern void
+MT_RunMoveTasks(unsigned int n, MoveTaskFun fun, void *data)
+{
+    unsigned int i;
+
+    for (i = 0; i < n; i++)
+        fun(data, i);
+}
+
 typedef struct {
     void *p;
     unsigned int iKey;
