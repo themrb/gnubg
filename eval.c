@@ -822,9 +822,8 @@ static const unsigned char acBackbone5[32] = {
 
 /* Calculates inputs for any contact position, for one player only.
  *
- * Same results as the plain version it replaces (which walked the boards
- * point by point), bit for bit. The boards are first turned into bit masks:
- * one bit per point, for "any chequer", "a point", "a blot". The hitting
+ * The boards are first turned into bit masks: one bit per point, for
+ * "any chequer", "a point", "a blot". The hitting
  * inputs (I_PIPLOSS, I_P1, I_P2) are then worked out per roll with shifts
  * of those masks, in the opponent's numbering:
  *
@@ -2334,10 +2333,8 @@ Noise(const evalcontext * pec, const TanBoard anBoard, int iOutput)
 }
 
 /*
- * Which of EvalEfficiency()'s two parameter sets an evaluation uses: it
- * depends on the plies of the whole evaluation (pec->nPlies), not on the
- * plies left at a node. EvalEfficiency() and EvalKey() both take it from
- * here, so the cache key cannot fall behind the evaluation.
+ * Which of EvalEfficiency()'s two parameter sets an evaluation uses, by the
+ * plies of the whole evaluation (pec->nPlies), not those left at a node.
  */
 #define EFFICIENCY_SET(ply) ((ply) >= 2 ? 0 : 1)
 
@@ -6103,11 +6100,9 @@ FindnSaveBestMoves(movelist * pml, int nDice0, int nDice1, const TanBoard anBoar
                     const unsigned int nPly = pml->amMoves[i].esMove.ec.nPlies;
 
                     /* The moves evaluated at least as deep as this one are
-                     * the first of the list. Count them now: the number
-                     * the filters left is stale once the fAnalyse pass
-                     * above has taken more moves to that ply, and putting
-                     * the move at that index left it above better moves
-                     * of the same ply. */
+                     * the first of the list. Count them now: the fAnalyse
+                     * pass above may have taken more moves to that ply
+                     * than the filters left there. */
 
                     for (cTop = 0; cTop < i && pml->amMoves[cTop].esMove.ec.nPlies >= nPly; cTop++);
 
@@ -6634,13 +6629,10 @@ EvaluatePositionCubeful4(NNState * nnStates, const TanBoard anBoard,
  *
  * EvaluatePositionCubeful4() chooses every play of its lookahead for
  * pciMove's cube, and from those plays gives the equity of each cube
- * position asked for (aciCubePos[]: pciMove's own, and the positions after
- * the doubles that may follow). So with plies left, an equity is a function
- * of both the cube position it is for and pciMove. EvalKey() holds the
- * first; this holds the second. It is kept in the 24 bits of the position
- * key's last word that PositionKey() leaves zero (it uses 8: the two bars).
- *
- * At 0 plies no play is chosen and the value is 0, as before.
+ * position in aciCubePos[]. So with plies left an equity depends on both the
+ * cube position it is for (in EvalKey()) and pciMove (here). It is kept in
+ * the 24 bits of the position key's last word that PositionKey() leaves zero
+ * (it uses 8: the two bars). At 0 plies no play is chosen and the value is 0.
  */
 static inline unsigned int
 EvalKeyMoveContext(const int nPlies, const cubeinfo * pciMove)
@@ -6757,23 +6749,17 @@ EvaluatePositionCubeful3(NNState * nnStates, const TanBoard anBoard,
 }
 
 /*
- * the 21 figures inside a play's cubeful evaluation.
+ * The 21 figures inside a play's cubeful evaluation.
  *
- * ScoreMove() of the play pm at nPlies > 0 comes to EvaluatePositionCubeful4()
- * for the position after it, the opponent on roll. For each of their 21
- * rolls that picks their reply (FindBestMoveInEval(): the best at 0-ply
- * among the pruning nets' first few), evaluates the position after it at
- * nPlies - 1 for the cube as it stands and for the cube after the opponent
- * doubles, sums each over the rolls, and keeps only the two sums. This walks
- * that same loop again, by the same calls with the same arguments, so that
- * with the cache warm every one of them is a lookup, and keeps what the loop
- * threw away: each reply, and the mover's equity after it for the cube as it
- * stands (in the units of the play's own equity: mwc2eq() in match play).
- * prr->rEquity is the play's equity built from the sums as the evaluation
- * builds it; it is the play's rScore. prr->nCube says which sum that was.
+ * EvaluatePositionCubeful4() picks the opponent's reply to each of their 21
+ * rolls, evaluates the position after it at nPlies - 1, and keeps only the
+ * sums. This walks the same loop again, by the same calls with the same
+ * arguments (so with the cache warm each is a lookup), and keeps each reply
+ * and the mover's equity after it for the cube as it stands, in the units of
+ * the play's own equity (mwc2eq() in match play). prr->rEquity is the play's
+ * equity built again from the sums (its rScore); prr->nCube says which sum.
  *
- * It evaluates through the cache and never writes an output of the play:
- * no figure of the analysis changes. Returns 0 when prr is filled, 1 when
+ * It changes no figure of the analysis. Returns 0 when prr is filled, 1 when
  * the evaluation holds no such figures (cubeless, 0 plies, the game over
  * after the play), -1 on an interrupt or error.
  */

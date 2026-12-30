@@ -261,17 +261,13 @@ LuckAnalysis(const TanBoard anBoard, int n0, int n1, matchstate * pms)
     return LuckAnalysisRolls(anBoard, n0, n1, pms, NULL, NULL);
 }
 
-/* "set analysis luckreply on|off" (off by default: the luck analysis is GNU's, ecLuck's). On, a roll's
- * luck is made the way a play's evaluation looks at the roll after it: LuckReply(). */
+/* "set analysis luckreply on|off": a roll's luck by LuckReply() instead of GNU's luck analysis (ecLuck) */
 int fAnalyseLuckReply = FALSE;
 
-/* the luck of the roll n0, n1 (indexes 0..5, n0 >= n1) for the roller pci->fMove on anBoard, from the
- * roller's 21 rolls as a cubeful evaluation of the position at pec's plies holds them (EvaluateReplyRolls(): the
- * play of each roll chosen as the search chooses a reply, the position after it valued at pec->nPlies - 1 with the
- * other side's proper cube action; all 21 alike). These are the figures the evaluation of the play before this
- * roll averaged, and the cube decision's before it: with that in the cache they are lookups. aarOut gets the
- * roller's equity after each roll. ERR_VAL when the evaluation holds no such figures (cubeless, 0 plies, noise):
- * the caller falls back to LuckNormal(). */
+/* the luck of the roll n0, n1 (indexes 0..5, n0 >= n1) for the roller pci->fMove on anBoard, from the 21 rolls as a
+ * cubeful evaluation at pec's plies holds them (EvaluateReplyRolls()): each roll's play chosen as the search chooses a
+ * reply, the position after it valued at pec->nPlies - 1. aarOut gets the roller's equity after each roll.
+ * ERR_VAL when the evaluation holds no such figures (cubeless, 0 plies, noise). */
 static float
 LuckReply(const TanBoard anBoard, const int n0, const int n1, const cubeinfo * pci, const evalcontext * pec,
           float aarOut[6][6])
@@ -371,11 +367,10 @@ ReplyRollsSetting(void)
     }
 }
 
-/* keep the 21 reply rolls of the plays of pmr's analysed movelist that nAnalyseReplyRolls names
- * (EvaluateReplyRolls). pec is the evaluation the movelist was made with: a play left at fewer plies was still
- * evaluated under it (the cube efficiency goes by pec->nPlies). Called with the MT lock held, as AnalyzeMove() holds it; the evaluations run with it
- * released. Changes nothing else of the record. Returns -1 on an interrupt (the lock released, as AnalyzeMove()'s
- * other early returns leave it). */
+/* keep the 21 reply rolls of the plays of pmr's analysed movelist that nAnalyseReplyRolls names.
+ * pec is the evaluation the movelist was made with, also for a play left at fewer plies (the cube efficiency goes by
+ * pec->nPlies). Called with the MT lock held; the evaluations run with it released. Returns -1 on an interrupt, the
+ * lock released. */
 static int
 AnalyseReplyRolls(moverecord * pmr, const cubeinfo * pci, const evalcontext * pec)
 {
@@ -1176,8 +1171,7 @@ AnalyzeGame(listOLD * plGame, int wait)
             } else if (!pNextmr && !pParentTask) {
                 /* A double that is the game's last record (not yet
                  * answered): nothing follows to link it to, so it is
-                 * analysed by itself. It was left out, and its task
-                 * leaked. */
+                 * analysed by itself. */
                 multi_debug("add task: analysis");
                 MT_AddTask((Task *) pt, TRUE);
             }

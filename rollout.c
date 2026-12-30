@@ -751,10 +751,9 @@ BasicCubefulRollout(unsigned int aanBoard[][2][25],
 
                     /* Since the game is over: cubeful equity = cubeless equity
                      * at this cube's gammon prices (convert to mwc for match
-                     * play). In money play that is Utility(), not the money
-                     * equity in OUTPUT_EQUITY (UtilityME()): with the Jacoby
-                     * rule and a centred cube a gammon or backgammon wins
-                     * one point. */
+                     * play). In money play that is Utility(), not
+                     * OUTPUT_EQUITY: with the Jacoby rule and a centred cube
+                     * a gammon or backgammon wins one point. */
 
                     aarOutput[ici][OUTPUT_CUBEFUL_EQUITY] =
                         (pci->nMatchTo) ? eq2mwc(aarOutput[ici][OUTPUT_EQUITY], pci) : Utility(aarOutput[ici], pci);

@@ -219,19 +219,16 @@ MT_SetNumThreads(unsigned int num)
 }
 
 /*
- * several threads on one move.
+ * Several threads on one move.
  *
- * gnubg's own threads (above) each take a whole move of a game, or a rollout
- * trial; one "analyse move" is one task on one of them. Here the work inside
- * the evaluation of one move is shared out: MT_RunMoveTasks(n, fun, data)
- * calls fun(data, 0) ... fun(data, n - 1), each once, on the calling thread
- * and on up to cMoveThreads - 1 helpers, and returns when all have returned.
- * A task may itself call MT_RunMoveTasks(). A thread waiting for its tasks to
- * end on others helps with the tasks those have started in turn, and with
- * no others, so that it is never late for its own.
+ * MT_RunMoveTasks(n, fun, data) calls fun(data, 0) ... fun(data, n - 1), each
+ * once, on the calling thread and on up to cMoveThreads - 1 helpers, and
+ * returns when all have returned. A task may itself call MT_RunMoveTasks(). A
+ * thread waiting for its tasks to end helps only with the tasks those have
+ * started in turn, so that it is never late for its own.
  *
- * What the tasks write is the caller's to add up, in its own order: the
- * answers must not depend on who finished first.
+ * The caller adds up what the tasks write, in its own order: the answers must
+ * not depend on who finished first.
  */
 
 typedef struct MoveGroup {

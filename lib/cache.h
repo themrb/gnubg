@@ -50,10 +50,10 @@ typedef struct {
 typedef cacheNodeDetail evalcache;
 
 /* More than one thread may be in the cache: the NoLocking functions below then
- * lock all the same. (Their callers, eval.c's NoLocking functions, are then the
- * same machine code however many threads there are, so that the same sums
- * are done in the same order: evallock.c's copy is compiled separately, with
- * -ffast-math.) Set only while no evaluation is running. */
+ * lock all the same. (Their callers in eval.c stay the same machine code
+ * however many threads there are; evallock.c's copy is compiled separately,
+ * with -ffast-math, and could sum in another order.) Set only while no
+ * evaluation is running. */
 extern int fCacheLocking;
 
 typedef struct {

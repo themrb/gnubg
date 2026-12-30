@@ -448,12 +448,11 @@ TextPrintMoveAnalysis(GString * gsz, const matchstate * pms, moverecord * pmr)
 
     if (pmr->cReplyRolls && pmr->ml.cMoves) {
         /* the opponent's 21 reply rolls inside the evaluation of a play of this roll, one line a play:
-         * the play, its equity put together again from the 21 (the play's own, below), the opponent's cube action
-         * before rolling that this equity is of (nd: none; dt, dp: they double, and the equity is not the 21's
-         * average), then high roll first (66 65 ... 11) the mover's cubeful equity after the reply, the cube as it
-         * stands, the mover's cube action that equity is of (n: no double, or no access; c: double, pass, they cash;
-         * g: too good to double), and the reply ("-": no play). Six decimals whatever the output digits; never translated: a
-         * program reads it */
+         * the play; its equity put together again from the 21; the opponent's cube action before rolling that this
+         * equity is of (nd: none; dt, dp: they double, and the equity is not the 21's average); then high roll first
+         * (66 65 ... 11) the mover's cubeful equity after the reply, the cube as it stands, the mover's cube action
+         * (n: no double, or no access; c: double, pass; g: too good to double), and the reply ("-": no play).
+         * Six decimals whatever the output digits; never translated: a program reads it */
         static const char *const aszCube[] = { "nd", "dt", "dp" };
         unsigned int k;
 
