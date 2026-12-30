@@ -1,7 +1,10 @@
 # GNU Backgammon, `analysis` branch
 
-An unofficial fork of [GNU Backgammon](https://www.gnu.org/software/gnubg/): GNU's master of 2026-12-17 with faster
-evaluation, fixes that can change an answer, and new analysis settings, off by default. The speed-ups alone, with
-measurements, are on [the main branch](https://github.com/themrb/gnubg).
+[The main branch](https://github.com/themrb/gnubg) of this unofficial fork, faster and with fixes, plus:
+
+- `set analysis replyrolls` and `set analysis luckreply`: extra figures in the text export, off by default;
+- one change to which moves get a deeper look in an analysis.
+
+[gnubg-pypi](https://github.com/themrb/gnubg-pypi) is this branch from Python.
 
 Written by an AI assistant (Claude), December 2026. GPL version 3 or later, as gnubg.
